@@ -197,7 +197,15 @@
                         <div><label class="block font-semibold mb-1 text-sm text-gray-600">วันที่ได้มา</label><input type="text" id="f_date" placeholder="เช่น 12/9/2510" class="w-full p-2 border rounded focus:ring-2 focus:ring-[#1e3a8a]"></div>
                         <div><label class="block font-semibold mb-1 text-sm text-gray-600">สถานะ</label><input type="text" id="f_status" class="w-full p-2 border rounded focus:ring-2 focus:ring-[#1e3a8a]"></div>
                         <div><label class="block font-semibold mb-1 text-sm text-gray-600">สภาพสินทรัพย์</label><input type="text" id="f_condition" class="w-full p-2 border rounded focus:ring-2 focus:ring-[#1e3a8a]"></div>
-                        <div class="col-span-1 md:col-span-2"><label class="block font-semibold mb-1 text-sm text-gray-600">หน่วยงานที่รับผิดชอบ</label><input type="text" id="f_dept" class="w-full p-2 border rounded focus:ring-2 focus:ring-[#1e3a8a]"></div>
+                        <div class="col-span-1 md:col-span-2">
+                            <label class="block font-semibold mb-1 text-sm text-gray-600">หน่วยงานที่รับผิดชอบ</label>
+                            <div class="flex gap-1.5">
+                                <select id="f_dept" class="w-full p-2 border rounded bg-white focus:ring-2 focus:ring-[#1e3a8a] text-sm">
+                                    <option value="">-- เลือกหน่วยงาน --</option>
+                                </select>
+                                <button type="button" onclick="quickAddDept()" title="เพิ่มหน่วยงานใหม่" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 rounded font-bold text-base shadow-sm transition">+</button>
+                            </div>
+                        </div>
                         <div class="col-span-1 md:col-span-4"><label class="block font-semibold mb-1 text-sm text-gray-600">รายละเอียดเพิ่มเติม</label><textarea id="f_details" rows="2" class="w-full p-2 border rounded focus:ring-2 focus:ring-[#1e3a8a]"></textarea></div>
                         <div class="col-span-1 md:col-span-4 flex gap-4 mt-2">
                             <button type="submit" class="bg-[#1e3a8a] text-white px-8 py-2 rounded-lg font-bold hover:bg-blue-800 shadow">💾 บันทึกข้อมูล</button>
@@ -352,10 +360,11 @@
 
         let allAssets = [], filteredAssets = [];
         let savedCategories = {}; // เก็บหมวดหมู่ที่บันทึกในโหนด asset_categories
+        let savedDepartments = {}; // เก็บหน่วยงานที่บันทึกในโหนด asset_departments
         let allCategoriesList = []; // รวมหมวดหมู่ทั้งหมดในระบบ
+        let allDepartmentsList = []; // รวมหน่วยงานทั้งหมดในระบบ
         let currentPage = 1; const itemsPerPage = 50;
         let isAdmin = false;
-        let isDeptPopulated = false;
         let selectedQrIds = [];
         let hasAutoOpenedModal = false;
 
@@ -375,15 +384,18 @@
             syncCategoriesUI();
         });
 
+        // โหลดข้อมูลหน่วยงานที่บันทึกเพิ่มไว้ในระบบ
+        onValue(ref(db, 'asset_departments'), (snapshot) => {
+            savedDepartments = snapshot.val() || {};
+            syncDepartmentsUI();
+        });
+
         // โหลดข้อมูลทรัพย์สินทั้งหมด
         onValue(ref(db, 'assets'), (snapshot) => {
             const data = snapshot.val();
             allAssets = data ? Object.entries(data).map(([id, val]) => ({ id, ...val })).reverse() : [];
             
-            if (!isDeptPopulated && allAssets.length > 0) {
-                populateDeptFilter();
-                isDeptPopulated = true;
-            }
+            syncDepartmentsUI();
             syncCategoriesUI();
             applyFilters();
 
@@ -411,17 +423,84 @@
             }
         });
 
-        function populateDeptFilter() {
-            const depts = new Set(allAssets.map(a => a.department).filter(Boolean));
+        // ซิงค์รายชื่อหน่วยงานทั้งหมดไปยังตัวกรองหน้าตาราง และ Dropdown ในฟอร์มเพิ่ม/แก้ไขทรัพย์สิน
+        function syncDepartmentsUI() {
+            const deptSet = new Set();
+
+            Object.values(savedDepartments).forEach(d => {
+                if (d && d.name) deptSet.add(d.name.trim());
+            });
+
+            allAssets.forEach(a => {
+                const d = (a.department || '').trim();
+                if (d) deptSet.add(d);
+            });
+
+            allDepartmentsList = [...deptSet].sort((a, b) => a.localeCompare(b, 'th'));
+
+            // 1. อัปเดต Dropdown ตัวกรองหน้าตาราง
             const deptF = document.getElementById('deptFilter');
+            const currentFilterVal = deptF.value;
             deptF.innerHTML = '<option value="">-- ทุกหน่วยงาน --</option>';
-            [...depts].sort((a, b) => a.localeCompare(b, 'th')).forEach(d => {
+            allDepartmentsList.forEach(d => {
                 const opt = document.createElement('option');
                 opt.value = d;
                 opt.textContent = d;
                 deptF.appendChild(opt);
             });
+            if (allDepartmentsList.includes(currentFilterVal)) {
+                deptF.value = currentFilterVal;
+            }
+
+            // 2. อัปเดต Dropdown ในฟอร์มเพิ่ม/แก้ไขทรัพย์สิน
+            const formDept = document.getElementById('f_dept');
+            const currentFormVal = formDept.value;
+            formDept.innerHTML = '<option value="">-- เลือกหน่วยงาน --</option>';
+            allDepartmentsList.forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d;
+                opt.textContent = d;
+                formDept.appendChild(opt);
+            });
+            if (allDepartmentsList.includes(currentFormVal)) {
+                formDept.value = currentFormVal;
+            }
         }
+
+        // เพิ่มหน่วยงานใหม่ด่วนจากปุ่ม + ในฟอร์มบันทึกทรัพย์สิน
+        window.quickAddDept = async () => {
+            const { value: name } = await Swal.fire({
+                title: '➕ เพิ่มหน่วยงานใหม่',
+                input: 'text',
+                inputPlaceholder: 'ระบุชื่อหน่วยงาน...',
+                showCancelButton: true,
+                confirmButtonText: 'เพิ่มหน่วยงาน',
+                cancelButtonText: 'ยกเลิก'
+            });
+            if (!name || !name.trim()) return;
+            const cleanName = name.trim();
+            try {
+                if (!allDepartmentsList.includes(cleanName)) {
+                    await set(push(ref(db, 'asset_departments')), {
+                        name: cleanName,
+                        createdAt: new Date().toISOString()
+                    });
+                }
+                setTimeout(() => {
+                    const formDept = document.getElementById('f_dept');
+                    if (![...formDept.options].some(o => o.value === cleanName)) {
+                        const opt = document.createElement('option');
+                        opt.value = cleanName;
+                        opt.textContent = cleanName;
+                        formDept.appendChild(opt);
+                    }
+                    formDept.value = cleanName;
+                }, 150);
+                Swal.fire({ title: 'เพิ่มหน่วยงานแล้ว', text: `เลือก "${cleanName}" ให้เรียบร้อย`, icon: 'success', timer: 1200, showConfirmButton: false });
+            } catch (err) {
+                Swal.fire('ข้อผิดพลาด', err.message, 'error');
+            }
+        };
 
         // ซิงค์รายการหมวดหมู่ทั้งหมดไปยัง Filter, Dropdown ในฟอร์ม และกล่องจัดการหมวดหมู่
         function syncCategoriesUI() {
@@ -603,12 +682,10 @@
 
             try {
                 const updates = {};
-                // 1. อัปเดตชื่อหมวดหมู่ในทรัพย์สินทุกรายการที่ตรงกัน
                 matchingAssets.forEach(a => {
                     updates['/assets/' + a.id + '/category'] = newName;
                 });
 
-                // 2. อัปเดตในโหนด asset_categories
                 let foundInSaved = false;
                 const targetAlreadyInSaved = Object.values(savedCategories).some(c => c && c.name === newName);
 
@@ -616,7 +693,7 @@
                     if (val && val.name === oldName) {
                         foundInSaved = true;
                         if (targetAlreadyInSaved) {
-                            updates['/asset_categories/' + key] = null; // ลบตัวซ้ำ
+                            updates['/asset_categories/' + key] = null;
                         } else {
                             updates['/asset_categories/' + key + '/name'] = newName;
                         }
@@ -633,7 +710,6 @@
 
                 await update(ref(db), updates);
 
-                // หากหน้าตารางกำลังกรองหมวดหมู่เดิมอยู่ ให้สลับตัวกรองเป็นชื่อใหม่ทันที
                 if (document.getElementById('catFilter').value === oldName) {
                     document.getElementById('catFilter').value = newName;
                 }
@@ -677,8 +753,8 @@
             
             filteredAssets = allAssets.filter(a => {
                 const matchKw = `${a.assetId} ${a.name} ${a.details}`.toLowerCase().includes(kw);
-                const matchCat = cat === '' || a.category === cat;
-                const matchDept = dept === '' || a.department === dept;
+                const matchCat = cat === '' || (a.category || '').trim() === cat;
+                const matchDept = dept === '' || (a.department || '').trim() === dept;
                 return matchKw && matchCat && matchDept;
             });
             currentPage = 1;
@@ -884,7 +960,6 @@
         function renderQrAssetList() {
             const listContainer = document.getElementById('qrAssetList');
             listContainer.innerHTML = '';
-            // แสดงรายการสูงสุด 200 รายการแรกในหน้าเลือกเพื่อความลื่นไหล (ผู้ใช้สามารถใช้ตัวกรองด้านนอกหรือกดปุ่มชุดรายการได้ทั้งหมด)
             const displayList = filteredAssets.slice(0, 200);
             displayList.forEach(a => {
                 const isChecked = selectedQrIds.includes(a.id);
@@ -1075,7 +1150,6 @@
                         });
                         try {
                             await update(ref(db), updates);
-                            isDeptPopulated = false;
                             Swal.fire('นำเข้าสำเร็จ!', `อัปโหลดเข้าระบบทั้งหมด ${count} รายการ`, 'success');
                             document.getElementById('csvFileInput').value = '';
                         } catch(err) { Swal.fire('ข้อผิดพลาด Database', err.message, 'error'); }
@@ -1112,13 +1186,33 @@
             document.getElementById('editId').value = a.id;
             document.getElementById('f_id').value = a.assetId || '';
             document.getElementById('f_name').value = a.name || '';
-            document.getElementById('f_category').value = a.category || '';
+            
+            const catVal = (a.category || '').trim();
+            const catSelect = document.getElementById('f_category');
+            if (catVal && ![...catSelect.options].some(o => o.value === catVal)) {
+                const opt = document.createElement('option');
+                opt.value = catVal;
+                opt.textContent = catVal;
+                catSelect.appendChild(opt);
+            }
+            catSelect.value = catVal;
+
             document.getElementById('f_type').value = a.type || '';
             document.getElementById('f_date').value = a.acquiredDate || '';
             document.getElementById('f_price').value = a.price || '';
             document.getElementById('f_status').value = a.status || '';
             document.getElementById('f_condition').value = a.condition || '';
-            document.getElementById('f_dept').value = a.department || '';
+
+            const deptVal = (a.department || '').trim();
+            const deptSelect = document.getElementById('f_dept');
+            if (deptVal && ![...deptSelect.options].some(o => o.value === deptVal)) {
+                const opt = document.createElement('option');
+                opt.value = deptVal;
+                opt.textContent = deptVal;
+                deptSelect.appendChild(opt);
+            }
+            deptSelect.value = deptVal;
+
             document.getElementById('f_details').value = a.details || '';
             
             document.getElementById('formTitle').innerText = '✏️ แก้ไขรายการทรัพย์สิน';
@@ -1159,7 +1253,6 @@
                     await set(ref(db, 'assets/' + key), assetData);
                     Swal.fire('สำเร็จ', 'เพิ่มข้อมูลใหม่แล้ว', 'success');
                 }
-                isDeptPopulated = false;
                 document.getElementById('cancelBtn').click();
             } catch(err) { Swal.fire('ข้อผิดพลาด', err.message, 'error'); }
         });
