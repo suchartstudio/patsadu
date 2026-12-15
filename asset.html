@@ -4,35 +4,125 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ระบบทะเบียนทรัพย์สิน - เทศบาลนครขอนแก่น</title>
+    <script>
+        // ตรวจสอบสิทธิ์: ยอมให้เข้าได้ถ้าล็อกอินแล้ว หรือเป็นการเปิดผ่าน QR Code (มี ?id=)
+        const urlParamsAuth = new URLSearchParams(window.location.search);
+        const hasAssetId = urlParamsAuth.has('id');
+        const isAuth = sessionStorage.getItem("portal_auth") === "true";
+
+        if (!isAuth && !hasAssetId) {
+            window.location.href = "index.html";
+        }
+        window.isGuestMode = !isAuth && hasAssetId;
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script>if (sessionStorage.getItem("portal_auth") !== "true") window.location.href = "index.html";</script>
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏢</text></svg>">
     <style>
         body { font-family: 'Sarabun', sans-serif; background-color: #f8fafc; font-size: 1.125rem; }
         .card { background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); padding: 1.5rem; }
         
-        /* ตั้งค่าสำหรับระบบ Print ขาว-ดำ A4 แนวตั้ง */
+        /* ตั้งค่าสำหรับระบบ Print A4 แนวตั้ง (รองรับทั้งรายงานตาราง และ QR Code 16 ป้าย) */
         @media print {
-            @page { size: A4 portrait; margin: 1cm; }
-            body { background-color: white !important; color: black !important; }
-            #main-ui, nav, #assetModal, #adminPanel { display: none !important; }
-            #printArea { display: block !important; }
-            * { filter: grayscale(100%) !important; }
+            @page { size: A4 portrait; margin: 6mm; }
+            html, body { 
+                background-color: white !important; color: black !important; 
+                margin: 0 !important; padding: 0 !important;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+            }
+            #main-ui, nav, #assetModal, #adminPanel, #qrModal { display: none !important; }
+            #printArea { display: block !important; width: 100% !important; }
             
-            table.print-table { width: 100%; border-collapse: collapse; font-size: 10pt; margin-top: 15px; }
+            table.print-table { width: 100%; border-collapse: collapse; font-size: 10pt; margin-top: 15px; filter: grayscale(100%) !important; }
             table.print-table th, table.print-table td { border: 1px solid #333 !important; padding: 6px 8px !important; text-align: left; }
-            table.print-table th { background-color: #f0f0f0 !important; font-weight: bold; -webkit-print-color-adjust: exact; }
+            table.print-table th { background-color: #f0f0f0 !important; font-weight: bold; }
             table.print-table td.text-right { text-align: right; }
             table.print-table td.text-center { text-align: center; }
+
+            .qr-page {
+                display: grid !important;
+                grid-template-columns: repeat(4, 1fr) !important;
+                grid-template-rows: repeat(4, 1fr) !important;
+                gap: 4mm !important;
+                width: 198mm !important;
+                height: 282mm !important;
+                box-sizing: border-box !important;
+                page-break-inside: avoid !important;
+                page-break-after: avoid !important;
+            }
+
+            .qr-card {
+                border: 1.5px dashed #333 !important;
+                border-radius: 8px !important;
+                padding: 2.5mm 2mm !important;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                text-align: center !important;
+                box-sizing: border-box !important;
+                overflow: hidden !important;
+                background: #ffffff !important;
+                height: 100% !important;
+            }
+
+            .qr-img-box {
+                width: 35mm !important;
+                height: 35mm !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                margin-bottom: 1.5mm !important;
+            }
+
+            .qr-img-box img {
+                width: 35mm !important;
+                height: 35mm !important;
+                object-fit: contain !important;
+            }
+
+            .qr-details {
+                width: 100% !important;
+                line-height: 1.2 !important;
+                font-family: 'Sarabun', sans-serif !important;
+            }
+
+            .qr-asset-id {
+                font-size: 8pt !important;
+                font-weight: 700 !important;
+                color: #111 !important;
+                font-family: monospace, 'Sarabun', sans-serif !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+            }
+
+            .qr-asset-name {
+                font-size: 8.5pt !important;
+                font-weight: 700 !important;
+                color: #000 !important;
+                margin: 1.5px 0 !important;
+                display: -webkit-box !important;
+                -webkit-line-clamp: 2 !important;
+                -webkit-box-orient: vertical !important;
+                overflow: hidden !important;
+            }
+
+            .qr-dept {
+                font-size: 7.5pt !important;
+                color: #444 !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+            }
         }
     </style>
 </head>
 <body class="text-slate-800">
 
-    <!-- พื้นที่สำหรับพิมพ์รายงาน -->
+    <!-- พื้นที่สำหรับพิมพ์รายงาน / QR Code -->
     <div id="printArea" class="hidden"></div>
 
     <div id="main-ui">
@@ -53,24 +143,55 @@
 
             <!-- 🔴 โหมด ADMIN (ซ่อนเป็นค่าเริ่มต้น) -->
             <div id="adminPanel" class="hidden mb-10 space-y-6">
-                <div class="bg-white p-6 rounded-xl shadow-md border-t-4 border-orange-500">
-                    <h3 class="text-xl font-bold mb-2 text-orange-700">📥 นำเข้าข้อมูลทะเบียนทรัพย์สิน (จากระบบ e-LAAS / Excel)</h3>
-                    <p class="text-sm text-gray-600 mb-4 bg-orange-50 p-3 rounded-lg border border-orange-100">
-                        <b>คำแนะนำ:</b> ให้เปิดไฟล์ Excel ของท่าน แล้วเลือก <b>Save As -> "CSV UTF-8 (Comma delimited)"</b> ก่อนนำเข้า<br>
-                        * ระบบถูกออกแบบมาให้ข้ามหัวตารางขยะ 13 บรรทัดแรกให้อัตโนมัติ ไม่ต้องลบเอง
-                    </p>
-                    <div class="flex flex-col md:flex-row gap-4 items-center">
-                        <input type="file" id="csvFileInput" accept=".csv" class="w-full md:w-1/2 text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100 cursor-pointer">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- กล่องนำเข้า CSV -->
+                    <div class="bg-white p-6 rounded-xl shadow-md border-t-4 border-orange-500 flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xl font-bold mb-2 text-orange-700">📥 นำเข้าข้อมูลทะเบียนทรัพย์สิน (e-LAAS / Excel)</h3>
+                            <p class="text-sm text-gray-600 mb-4 bg-orange-50 p-3 rounded-lg border border-orange-100">
+                                <b>คำแนะนำ:</b> เปิดไฟล์ Excel แล้วเลือก <b>Save As -> "CSV UTF-8 (Comma delimited)"</b> ก่อนนำเข้า<br>
+                                * ระบบข้ามหัวตาราง 13 บรรทัดแรกให้อัตโนมัติ ไม่ต้องลบเอง
+                            </p>
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <input type="file" id="csvFileInput" accept=".csv" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100 cursor-pointer">
+                        </div>
+                    </div>
+
+                    <!-- กล่องจัดการหมวดหมู่ (เพิ่ม / แก้ไขชื่อหมวดหมู่เดิม) -->
+                    <div class="bg-white p-6 rounded-xl shadow-md border-t-4 border-emerald-600 flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xl font-bold mb-2 text-emerald-800">🏷️ จัดการหมวดหมู่ทรัพย์สิน (เพิ่ม / แก้ไขชื่อ)</h3>
+                            <p class="text-xs text-gray-500 mb-3">เพิ่มหมวดหมู่ใหม่ หรือแก้ไขชื่อหมวดหมู่เดิม (ระบบจะอัปเดตข้อมูลทรัพย์สินในหมวดหมู่นั้นให้อัตโนมัติ)</p>
+                            <div class="flex gap-2 mb-3">
+                                <input type="text" id="newCategoryInput" placeholder="พิมพ์ชื่อหมวดหมู่ใหม่..." class="flex-1 p-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 outline-none">
+                                <button type="button" onclick="addCategory()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-sm transition whitespace-nowrap">
+                                    ➕ เพิ่มหมวดหมู่
+                                </button>
+                            </div>
+                        </div>
+                        <div id="categoryManageList" class="max-h-40 overflow-y-auto border rounded-lg p-2 bg-gray-50 space-y-1.5 text-sm">
+                            <p class="text-gray-400 text-center py-4">⏳ กำลังโหลดหมวดหมู่...</p>
+                        </div>
                     </div>
                 </div>
 
+                <!-- ฟอร์มเพิ่ม/แก้ไขรายการทรัพย์สิน -->
                 <div class="bg-white p-6 rounded-xl shadow-md border-t-4 border-blue-600">
                     <h3 class="text-xl font-bold mb-6 text-[#1e3a8a]" id="formTitle">➕ เพิ่มรายการทรัพย์สินใหม่ (Manual)</h3>
                     <form id="assetForm" class="grid grid-cols-1 md:grid-cols-4 gap-5">
                         <input type="hidden" id="editId">
                         <div class="col-span-1 md:col-span-2"><label class="block font-semibold mb-1 text-sm text-gray-600">รหัสสินทรัพย์ *</label><input type="text" id="f_id" required class="w-full p-2 border rounded focus:ring-2 focus:ring-[#1e3a8a]"></div>
                         <div class="col-span-1 md:col-span-2"><label class="block font-semibold mb-1 text-sm text-gray-600">ชื่อสินทรัพย์ *</label><input type="text" id="f_name" required class="w-full p-2 border rounded focus:ring-2 focus:ring-[#1e3a8a]"></div>
-                        <div><label class="block font-semibold mb-1 text-sm text-gray-600">ประเภท</label><input type="text" id="f_category" class="w-full p-2 border rounded focus:ring-2 focus:ring-[#1e3a8a]"></div>
+                        <div>
+                            <label class="block font-semibold mb-1 text-sm text-gray-600">หมวดหมู่ / ประเภท</label>
+                            <div class="flex gap-1.5">
+                                <select id="f_category" class="w-full p-2 border rounded bg-white focus:ring-2 focus:ring-[#1e3a8a] text-sm">
+                                    <option value="">-- เลือกหมวดหมู่ --</option>
+                                </select>
+                                <button type="button" onclick="quickAddCategory()" title="เพิ่มหมวดหมู่ใหม่" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 rounded font-bold text-base shadow-sm transition">+</button>
+                            </div>
+                        </div>
                         <div><label class="block font-semibold mb-1 text-sm text-gray-600">ชนิด</label><input type="text" id="f_type" class="w-full p-2 border rounded focus:ring-2 focus:ring-[#1e3a8a]"></div>
                         <div><label class="block font-semibold mb-1 text-sm text-gray-600">ราคาสินทรัพย์</label><input type="number" id="f_price" step="0.01" class="w-full p-2 border rounded focus:ring-2 focus:ring-[#1e3a8a]"></div>
                         <div><label class="block font-semibold mb-1 text-sm text-gray-600">วันที่ได้มา</label><input type="text" id="f_date" placeholder="เช่น 12/9/2510" class="w-full p-2 border rounded focus:ring-2 focus:ring-[#1e3a8a]"></div>
@@ -97,7 +218,7 @@
                     <p class="text-3xl font-bold text-orange-600" id="sumValue">฿ 0.00</p>
                 </div>
                 <div class="bg-white border border-blue-100 p-6 rounded-xl shadow-sm">
-                    <p class="text-gray-500 font-semibold mb-1">ประเภทที่มีมากที่สุด</p>
+                    <p class="text-gray-500 font-semibold mb-1">หมวดหมู่ที่มีมากที่สุด</p>
                     <p class="text-2xl font-bold text-[#1e3a8a] truncate" id="sumTopCat">-</p>
                     <p class="text-sm text-gray-400 mt-1" id="sumTopCatCount">0 รายการ</p>
                 </div>
@@ -106,7 +227,7 @@
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
                 <div class="bg-white p-5 rounded-xl shadow-sm border border-blue-100 flex flex-col h-full">
                     <h4 class="text-sm font-bold text-gray-500 mb-3 border-b pb-2 flex justify-between items-center">
-                        <span>📊 จำนวนแยกตามประเภท (คลิกเพื่อกรอง)</span>
+                        <span>📊 จำนวนแยกตามหมวดหมู่ / ประเภท (คลิกเพื่อกรอง)</span>
                     </h4>
                     <div id="categoryBreakdown" class="flex flex-wrap gap-2 overflow-y-auto max-h-40 pr-2 pb-2"></div>
                 </div>
@@ -119,22 +240,25 @@
             </div>
 
             <div class="bg-white rounded-xl shadow-md border-t-4 border-[#1e3a8a] overflow-hidden" id="tableSection">
-                <!-- ตัวกรอง และปุ่ม Print -->
+                <!-- ตัวกรอง ปุ่มพิมพ์ QR Code และปุ่ม Print -->
                 <div class="bg-gray-50 p-6 border-b border-gray-200 flex flex-wrap gap-4 items-center justify-between">
                     <div class="flex flex-wrap gap-3 w-full xl:w-auto flex-1 items-center">
                         <input type="text" id="searchInput" placeholder="🔍 ค้นหา รหัส / ชื่อ..." class="w-full md:w-1/4 p-2.5 border rounded-lg focus:ring-2 focus:ring-[#1e3a8a] outline-none shadow-sm text-sm">
-                        <select id="catFilter" class="w-full md:w-1/4 p-2.5 border rounded-lg bg-white outline-none shadow-sm text-sm"><option value="">-- ทุกประเภท --</option></select>
+                        <select id="catFilter" class="w-full md:w-1/4 p-2.5 border rounded-lg bg-white outline-none shadow-sm text-sm"><option value="">-- ทุกหมวดหมู่ / ประเภท --</option></select>
                         <select id="deptFilter" class="w-full md:w-1/4 p-2.5 border rounded-lg bg-white outline-none shadow-sm text-sm"><option value="">-- ทุกหน่วยงาน --</option></select>
                         
-                        <!-- ปรับปรุงปุ่มล้างตัวกรองให้เด่นชัดขึ้น -->
                         <button onclick="clearFilters()" class="bg-red-50 text-red-600 border border-red-200 hover:bg-red-500 hover:text-white px-4 py-2.5 rounded-lg text-sm font-bold shadow-sm transition flex items-center gap-1">
                             ❌ ล้างตัวกรอง
                         </button>
                     </div>
-                    <!-- ปุ่มพิมพ์รายงาน -->
-                    <button onclick="printReport()" class="w-full xl:w-auto mt-4 xl:mt-0 bg-slate-700 hover:bg-slate-800 text-white font-semibold py-2.5 px-6 rounded-lg shadow-sm flex items-center justify-center gap-2 transition">
-                        🖨️ พิมพ์รายงาน
-                    </button>
+                    <div class="flex flex-wrap gap-2 w-full xl:w-auto mt-4 xl:mt-0">
+                        <button onclick="openQrModal()" class="flex-1 xl:flex-none bg-blue-700 hover:bg-blue-800 text-white font-semibold py-2.5 px-5 rounded-lg shadow-sm flex items-center justify-center gap-2 transition">
+                            📱 พิมพ์ QR Code (16 ป้าย)
+                        </button>
+                        <button onclick="printReport()" class="flex-1 xl:flex-none bg-slate-700 hover:bg-slate-800 text-white font-semibold py-2.5 px-5 rounded-lg shadow-sm flex items-center justify-center gap-2 transition">
+                            🖨️ พิมพ์รายงาน
+                        </button>
+                    </div>
                 </div>
                 
                 <div class="overflow-x-auto">
@@ -143,7 +267,7 @@
                             <tr class="bg-[#1e3a8a] text-white">
                                 <th class="p-4 w-48">รหัสสินทรัพย์</th>
                                 <th class="p-4">ชื่อ / รายละเอียด</th>
-                                <th class="p-4 w-40">ประเภท</th>
+                                <th class="p-4 w-44">หมวดหมู่ / ประเภท</th>
                                 <th class="p-4 text-right w-32">ราคา (บาท)</th>
                                 <th class="p-4 text-center w-28">สถานะ</th>
                                 <th class="p-4 admin-col hidden w-32 text-center">จัดการ</th>
@@ -166,23 +290,56 @@
         </main>
     </div>
 
-    <!-- Modal รายละเอียด (Pop-up) -->
+    <!-- Modal รายละเอียดทรัพย์สิน (Pop-up) -->
     <div id="assetModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden flex items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full mx-auto overflow-hidden">
-            <div class="bg-[#1e3a8a] text-white p-5 flex justify-between items-center">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full mx-auto overflow-hidden flex flex-col max-h-[95vh]">
+            <div class="bg-[#1e3a8a] text-white p-5 flex justify-between items-center shrink-0">
                 <h3 class="text-xl font-bold">📋 รายละเอียดทรัพย์สิน</h3>
-                <button onclick="document.getElementById('assetModal').classList.add('hidden')" class="text-white hover:text-red-300 text-3xl leading-none">&times;</button>
+                <button id="closeModalTop" onclick="document.getElementById('assetModal').classList.add('hidden')" class="text-white hover:text-red-300 text-3xl leading-none">&times;</button>
             </div>
-            <div class="p-6 md:p-8" id="modalBody"></div>
-            <div class="bg-gray-50 px-6 py-4 border-t flex justify-end">
+            <div class="p-6 md:p-8 overflow-y-auto flex-1" id="modalBody"></div>
+            <div id="closeModalBottom" class="bg-gray-50 px-6 py-4 border-t flex justify-end shrink-0">
                 <button onclick="document.getElementById('assetModal').classList.add('hidden')" class="px-6 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 font-semibold transition">ปิดหน้าต่าง</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal เลือกพิมพ์ QR Code (16 ป้าย / หน้า A4) -->
+    <div id="qrModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full mx-auto overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-[#1e3a8a] text-white p-5 flex justify-between items-center">
+                <h3 class="text-xl font-bold flex items-center gap-2">📱 พิมพ์ QR Code ติดทรัพย์สิน (16 ป้าย / หน้า A4)</h3>
+                <button onclick="closeQrModal()" class="text-white hover:text-red-300 text-3xl leading-none">&times;</button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto flex-1 space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">เลือกชุดรายการจากผลลัพธ์ที่กรองไว้ (ครั้งละ 16 รายการ):</label>
+                    <div id="qrBatchButtons" class="flex flex-wrap gap-2 max-h-24 overflow-y-auto"></div>
+                </div>
+                <div class="flex flex-col sm:flex-row justify-between items-center bg-blue-50 p-3 rounded-lg border border-blue-200 gap-2">
+                    <span class="font-semibold text-blue-900 text-sm">
+                        เลือกอยู่: <span id="qrSelectedCount" class="text-blue-700 text-lg font-bold">0</span> / 16 รายการ
+                    </span>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="selectFirst16()" class="text-xs bg-white border border-blue-300 text-blue-800 hover:bg-blue-100 px-3 py-1.5 rounded-md font-semibold transition shadow-sm">เลือก 16 รายการแรก</button>
+                        <button type="button" onclick="deselectAllQr()" class="text-xs bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 px-3 py-1.5 rounded-md font-semibold transition shadow-sm">ล้างการเลือก</button>
+                    </div>
+                </div>
+                <div id="qrAssetList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[45vh] overflow-y-auto p-2 border rounded-lg bg-gray-50"></div>
+            </div>
+            <div class="bg-gray-50 px-6 py-4 border-t flex justify-end gap-3">
+                <button type="button" onclick="closeQrModal()" class="px-5 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 font-semibold transition">ยกเลิก</button>
+                <button type="button" onclick="executeQrPrint()" class="px-6 py-2 bg-[#1e3a8a] text-white rounded-lg hover:bg-blue-900 font-bold shadow-md transition flex items-center gap-2">
+                    🖨️ พิมพ์ QR Code (A4)
+                </button>
             </div>
         </div>
     </div>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
-        import { getDatabase, ref, onValue, set, update, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+        import { getDatabase, ref, onValue, set, push, update, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDMptdLpLEdbeVFKZj82M0gyoV2m_2y5Pk",
@@ -194,9 +351,16 @@
         const db = getDatabase(app);
 
         let allAssets = [], filteredAssets = [];
+        let savedCategories = {}; // เก็บหมวดหมู่ที่บันทึกในโหนด asset_categories
+        let allCategoriesList = []; // รวมหมวดหมู่ทั้งหมดในระบบ
         let currentPage = 1; const itemsPerPage = 50;
         let isAdmin = false;
-        let isFiltersPopulated = false;
+        let isDeptPopulated = false;
+        let selectedQrIds = [];
+        let hasAutoOpenedModal = false;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const targetIdFromUrl = urlParams.get('id');
 
         document.getElementById('toggleAdminBtn').addEventListener('click', () => {
             isAdmin = !isAdmin;
@@ -205,25 +369,306 @@
             document.getElementById('toggleAdminBtn').innerHTML = isAdmin ? '👁️ ปิดโหมดผู้ดูแลระบบ' : '🔒 เปิดโหมดผู้ดูแลระบบ';
         });
 
+        // โหลดข้อมูลหมวดหมู่ที่บันทึกไว้ในระบบ
+        onValue(ref(db, 'asset_categories'), (snapshot) => {
+            savedCategories = snapshot.val() || {};
+            syncCategoriesUI();
+        });
+
+        // โหลดข้อมูลทรัพย์สินทั้งหมด
         onValue(ref(db, 'assets'), (snapshot) => {
             const data = snapshot.val();
             allAssets = data ? Object.entries(data).map(([id, val]) => ({ id, ...val })).reverse() : [];
             
-            if(!isFiltersPopulated && allAssets.length > 0) {
-                populateFilters();
-                isFiltersPopulated = true;
+            if (!isDeptPopulated && allAssets.length > 0) {
+                populateDeptFilter();
+                isDeptPopulated = true;
             }
+            syncCategoriesUI();
             applyFilters();
+
+            // ตรวจสอบและเปิด Modal อัตโนมัติเมื่อสแกน QR Code (?id=...)
+            if (targetIdFromUrl && !hasAutoOpenedModal && allAssets.length > 0) {
+                const found = allAssets.find(a => a.id === targetIdFromUrl || a.assetId === targetIdFromUrl);
+                if (found) {
+                    if (window.isGuestMode) {
+                        document.getElementById('main-ui').style.display = 'none';
+                        document.getElementById('closeModalTop').style.display = 'none';
+                        document.getElementById('closeModalBottom').style.display = 'none';
+                    }
+                    showModal(found.id);
+                } else if (window.isGuestMode) {
+                    document.body.innerHTML = `
+                        <div class="flex items-center justify-center h-screen bg-gray-100 p-6 text-center">
+                            <div class="bg-white p-8 rounded-2xl shadow-lg border border-red-200 max-w-md">
+                                <div class="text-5xl mb-4">❌</div>
+                                <h2 class="text-xl font-bold text-red-600 mb-2">ไม่พบข้อมูลทรัพย์สิน</h2>
+                                <p class="text-gray-600">รายการทรัพย์สินนี้อาจถูกลบออกจากระบบไปแล้ว หรือรหัส QR Code ไม่ถูกต้อง</p>
+                            </div>
+                        </div>`;
+                }
+                hasAutoOpenedModal = true;
+            }
         });
 
-        function populateFilters() {
-            const cats = new Set(allAssets.map(a => a.category).filter(Boolean));
+        function populateDeptFilter() {
             const depts = new Set(allAssets.map(a => a.department).filter(Boolean));
-            const catF = document.getElementById('catFilter');
             const deptF = document.getElementById('deptFilter');
-            cats.forEach(c => catF.innerHTML += `<option value="${c}">${c}</option>`);
-            depts.forEach(d => deptF.innerHTML += `<option value="${d}">${d}</option>`);
+            deptF.innerHTML = '<option value="">-- ทุกหน่วยงาน --</option>';
+            [...depts].sort((a, b) => a.localeCompare(b, 'th')).forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d;
+                opt.textContent = d;
+                deptF.appendChild(opt);
+            });
         }
+
+        // ซิงค์รายการหมวดหมู่ทั้งหมดไปยัง Filter, Dropdown ในฟอร์ม และกล่องจัดการหมวดหมู่
+        function syncCategoriesUI() {
+            const catSet = new Set();
+            const catCounts = {};
+
+            Object.values(savedCategories).forEach(c => {
+                if (c && c.name) catSet.add(c.name.trim());
+            });
+
+            allAssets.forEach(a => {
+                const c = (a.category || '').trim();
+                if (c) {
+                    catSet.add(c);
+                    catCounts[c] = (catCounts[c] || 0) + 1;
+                }
+            });
+
+            allCategoriesList = [...catSet].sort((a, b) => a.localeCompare(b, 'th'));
+
+            // 1. อัปเดต Dropdown ตัวกรองหน้าตาราง
+            const catF = document.getElementById('catFilter');
+            const currentFilterVal = catF.value;
+            catF.innerHTML = '<option value="">-- ทุกหมวดหมู่ / ประเภท --</option>';
+            allCategoriesList.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = c;
+                catF.appendChild(opt);
+            });
+            if (allCategoriesList.includes(currentFilterVal)) {
+                catF.value = currentFilterVal;
+            }
+
+            // 2. อัปเดต Dropdown ในฟอร์มเพิ่ม/แก้ไขทรัพย์สิน
+            const formCat = document.getElementById('f_category');
+            const currentFormVal = formCat.value;
+            formCat.innerHTML = '<option value="">-- เลือกหมวดหมู่ --</option>';
+            allCategoriesList.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = c;
+                formCat.appendChild(opt);
+            });
+            if (allCategoriesList.includes(currentFormVal)) {
+                formCat.value = currentFormVal;
+            }
+
+            // 3. อัปเดตรายการในกล่องจัดการหมวดหมู่ (Admin)
+            const manageList = document.getElementById('categoryManageList');
+            if (allCategoriesList.length === 0) {
+                manageList.innerHTML = '<p class="text-gray-400 text-center py-4">ยังไม่มีหมวดหมู่ในระบบ</p>';
+                return;
+            }
+
+            manageList.innerHTML = '';
+            allCategoriesList.forEach(catName => {
+                const count = catCounts[catName] || 0;
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-white px-3 py-2 rounded border border-gray-200 hover:border-emerald-300 transition gap-2';
+                
+                const leftDiv = document.createElement('div');
+                leftDiv.className = 'flex items-center gap-2 overflow-hidden';
+                leftDiv.innerHTML = `
+                    <span class="font-semibold text-gray-800 truncate" title="${catName}">${catName}</span>
+                    <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full text-xs font-bold shrink-0">${count} รายการ</span>
+                `;
+
+                const btnGroup = document.createElement('div');
+                btnGroup.className = 'flex items-center gap-1.5 shrink-0';
+
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'bg-amber-400 hover:bg-amber-500 text-white px-2.5 py-1 rounded text-xs font-bold shadow-sm transition';
+                editBtn.textContent = '✏️ แก้ไข';
+                editBtn.onclick = () => editCategoryName(catName);
+
+                btnGroup.appendChild(editBtn);
+
+                if (count === 0) {
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'bg-red-500 hover:bg-red-600 text-white px-2.5 py-1 rounded text-xs font-bold shadow-sm transition';
+                    delBtn.textContent = '🗑️ ลบ';
+                    delBtn.onclick = () => deleteEmptyCategory(catName);
+                    btnGroup.appendChild(delBtn);
+                }
+
+                row.appendChild(leftDiv);
+                row.appendChild(btnGroup);
+                manageList.appendChild(row);
+            });
+        }
+
+        // เพิ่มหมวดหมู่ใหม่จากกล่องจัดการหมวดหมู่
+        window.addCategory = async () => {
+            const input = document.getElementById('newCategoryInput');
+            const name = input.value.trim();
+            if (!name) {
+                Swal.fire('แจ้งเตือน', 'กรุณากรอกชื่อหมวดหมู่ที่ต้องการเพิ่ม', 'warning');
+                return;
+            }
+            if (allCategoriesList.includes(name)) {
+                Swal.fire('มีหมวดหมู่นี้แล้ว', `หมวดหมู่ "${name}" มีอยู่ในระบบแล้ว`, 'info');
+                return;
+            }
+            try {
+                await set(push(ref(db, 'asset_categories')), {
+                    name: name,
+                    createdAt: new Date().toISOString()
+                });
+                input.value = '';
+                Swal.fire('สำเร็จ!', `เพิ่มหมวดหมู่ "${name}" เรียบร้อยแล้ว`, 'success');
+            } catch (err) {
+                Swal.fire('ข้อผิดพลาด', err.message, 'error');
+            }
+        };
+
+        // เพิ่มหมวดหมู่ด่วนจากปุ่ม + ในฟอร์มบันทึกทรัพย์สิน
+        window.quickAddCategory = async () => {
+            const { value: name } = await Swal.fire({
+                title: '➕ เพิ่มหมวดหมู่ใหม่',
+                input: 'text',
+                inputPlaceholder: 'ระบุชื่อหมวดหมู่...',
+                showCancelButton: true,
+                confirmButtonText: 'เพิ่มหมวดหมู่',
+                cancelButtonText: 'ยกเลิก'
+            });
+            if (!name || !name.trim()) return;
+            const cleanName = name.trim();
+            try {
+                if (!allCategoriesList.includes(cleanName)) {
+                    await set(push(ref(db, 'asset_categories')), {
+                        name: cleanName,
+                        createdAt: new Date().toISOString()
+                    });
+                }
+                setTimeout(() => {
+                    document.getElementById('f_category').value = cleanName;
+                }, 150);
+                Swal.fire({ title: 'เพิ่มหมวดหมู่แล้ว', text: `เลือก "${cleanName}" ให้เรียบร้อย`, icon: 'success', timer: 1200, showConfirmButton: false });
+            } catch (err) {
+                Swal.fire('ข้อผิดพลาด', err.message, 'error');
+            }
+        };
+
+        // แก้ไขชื่อหมวดหมู่เดิม (อัปเดตทั้งใน asset_categories และทรัพย์สินทุกรายการที่ใช้หมวดหมู่นี้)
+        window.editCategoryName = async (oldName) => {
+            const matchingAssets = allAssets.filter(a => (a.category || '').trim() === oldName);
+            const { value: newNameRaw } = await Swal.fire({
+                title: '✏️ แก้ไขชื่อหมวดหมู่',
+                html: `<p class="text-sm text-gray-600 mb-2">หมวดหมู่เดิม: <b>"${oldName}"</b></p>` +
+                      (matchingAssets.length > 0 
+                        ? `<p class="text-xs text-orange-600 bg-orange-50 p-2 rounded border border-orange-200">พบทรัพย์สินในหมวดหมู่นี้ <b>${matchingAssets.length.toLocaleString()}</b> รายการ ระบบจะเปลี่ยนชื่อหมวดหมู่ให้ทุกรายการโดยอัตโนมัติ</p>` 
+                        : `<p class="text-xs text-gray-500">ยังไม่มีรายการทรัพย์สินในหมวดหมู่นี้</p>`),
+                input: 'text',
+                inputValue: oldName,
+                showCancelButton: true,
+                confirmButtonText: 'บันทึกการแก้ไข',
+                cancelButtonText: 'ยกเลิก',
+                confirmButtonColor: '#059669'
+            });
+
+            if (!newNameRaw) return;
+            const newName = newNameRaw.trim();
+            if (!newName || newName === oldName) return;
+
+            if (allCategoriesList.includes(newName)) {
+                const confirmMerge = await Swal.fire({
+                    title: 'ชื่อหมวดหมู่ซ้ำกับที่มีอยู่',
+                    text: `หมวดหมู่ "${newName}" มีอยู่ในระบบแล้ว ต้องการรวมรายการทั้งหมดเข้าด้วยกันหรือไม่?`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'รวมหมวดหมู่',
+                    cancelButtonText: 'ยกเลิก'
+                });
+                if (!confirmMerge.isConfirmed) return;
+            }
+
+            try {
+                const updates = {};
+                // 1. อัปเดตชื่อหมวดหมู่ในทรัพย์สินทุกรายการที่ตรงกัน
+                matchingAssets.forEach(a => {
+                    updates['/assets/' + a.id + '/category'] = newName;
+                });
+
+                // 2. อัปเดตในโหนด asset_categories
+                let foundInSaved = false;
+                const targetAlreadyInSaved = Object.values(savedCategories).some(c => c && c.name === newName);
+
+                Object.entries(savedCategories).forEach(([key, val]) => {
+                    if (val && val.name === oldName) {
+                        foundInSaved = true;
+                        if (targetAlreadyInSaved) {
+                            updates['/asset_categories/' + key] = null; // ลบตัวซ้ำ
+                        } else {
+                            updates['/asset_categories/' + key + '/name'] = newName;
+                        }
+                    }
+                });
+
+                if (!foundInSaved && !targetAlreadyInSaved) {
+                    const newKey = push(ref(db, 'asset_categories')).key;
+                    updates['/asset_categories/' + newKey] = {
+                        name: newName,
+                        createdAt: new Date().toISOString()
+                    };
+                }
+
+                await update(ref(db), updates);
+
+                // หากหน้าตารางกำลังกรองหมวดหมู่เดิมอยู่ ให้สลับตัวกรองเป็นชื่อใหม่ทันที
+                if (document.getElementById('catFilter').value === oldName) {
+                    document.getElementById('catFilter').value = newName;
+                }
+
+                Swal.fire('แก้ไขสำเร็จ!', `เปลี่ยนชื่อหมวดหมู่เป็น "${newName}" เรียบร้อยแล้ว`, 'success');
+            } catch (err) {
+                Swal.fire('ข้อผิดพลาด', err.message, 'error');
+            }
+        };
+
+        // ลบหมวดหมู่ที่ยังไม่มีทรัพย์สินใช้งาน
+        window.deleteEmptyCategory = async (catName) => {
+            const res = await Swal.fire({
+                title: 'ลบหมวดหมู่?',
+                text: `ต้องการลบหมวดหมู่ "${catName}" ออกจากระบบใช่หรือไม่?`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                confirmButtonText: 'ลบหมวดหมู่',
+                cancelButtonText: 'ยกเลิก'
+            });
+            if (!res.isConfirmed) return;
+            try {
+                const updates = {};
+                Object.entries(savedCategories).forEach(([key, val]) => {
+                    if (val && val.name === catName) {
+                        updates['/asset_categories/' + key] = null;
+                    }
+                });
+                await update(ref(db), updates);
+                Swal.fire('ลบแล้ว!', 'ลบหมวดหมู่เรียบร้อย', 'success');
+            } catch (err) {
+                Swal.fire('ข้อผิดพลาด', err.message, 'error');
+            }
+        };
 
         window.applyFilters = () => {
             const kw = document.getElementById('searchInput').value.toLowerCase();
@@ -280,21 +725,33 @@
             document.getElementById('sumTopCat').innerText = topCat && topCat[0] !== 'ไม่ระบุประเภท' ? topCat[0] : '-';
             document.getElementById('sumTopCatCount').innerText = `${topCat ? topCat[1].toLocaleString() : 0} รายการ`;
 
-            const catHtml = sortedCats.map(c => `
-                <div onclick="setFilterFromBadge('cat', '${c[0]}')" class="${c[0] !== 'ไม่ระบุประเภท' ? 'cursor-pointer hover:bg-blue-100 hover:border-blue-300' : ''} transition bg-blue-50 text-blue-800 border border-blue-200 px-3 py-1.5 rounded-md text-sm flex items-center gap-2">
-                    <span class="font-medium truncate max-w-[150px]" title="${c[0]}">${c[0]}</span>
-                    <span class="bg-white px-2 py-0.5 rounded-full text-xs font-bold text-blue-600 shadow-sm">${c[1]}</span>
-                </div>
-            `).join('');
-            document.getElementById('categoryBreakdown').innerHTML = catHtml || '<span class="text-gray-400 text-sm">ไม่มีข้อมูล</span>';
+            const catContainer = document.getElementById('categoryBreakdown');
+            catContainer.innerHTML = '';
+            if (sortedCats.length === 0) {
+                catContainer.innerHTML = '<span class="text-gray-400 text-sm">ไม่มีข้อมูล</span>';
+            } else {
+                sortedCats.forEach(c => {
+                    const badge = document.createElement('div');
+                    badge.className = `${c[0] !== 'ไม่ระบุประเภท' ? 'cursor-pointer hover:bg-blue-100 hover:border-blue-300' : ''} transition bg-blue-50 text-blue-800 border border-blue-200 px-3 py-1.5 rounded-md text-sm flex items-center gap-2`;
+                    badge.innerHTML = `<span class="font-medium truncate max-w-[150px]" title="${c[0]}">${c[0]}</span><span class="bg-white px-2 py-0.5 rounded-full text-xs font-bold text-blue-600 shadow-sm">${c[1]}</span>`;
+                    badge.onclick = () => setFilterFromBadge('cat', c[0]);
+                    catContainer.appendChild(badge);
+                });
+            }
 
-            const deptHtml = sortedDepts.map(d => `
-                <div onclick="setFilterFromBadge('dept', '${d[0]}')" class="${d[0] !== 'ไม่ระบุหน่วยงาน' ? 'cursor-pointer hover:bg-orange-100 hover:border-orange-300' : ''} transition bg-orange-50 text-orange-800 border border-orange-200 px-3 py-1.5 rounded-md text-sm flex items-center gap-2">
-                    <span class="font-medium truncate max-w-[150px]" title="${d[0]}">${d[0]}</span>
-                    <span class="bg-white px-2 py-0.5 rounded-full text-xs font-bold text-orange-600 shadow-sm">${d[1]}</span>
-                </div>
-            `).join('');
-            document.getElementById('deptBreakdown').innerHTML = deptHtml || '<span class="text-gray-400 text-sm">ไม่มีข้อมูล</span>';
+            const deptContainer = document.getElementById('deptBreakdown');
+            deptContainer.innerHTML = '';
+            if (sortedDepts.length === 0) {
+                deptContainer.innerHTML = '<span class="text-gray-400 text-sm">ไม่มีข้อมูล</span>';
+            } else {
+                sortedDepts.forEach(d => {
+                    const badge = document.createElement('div');
+                    badge.className = `${d[0] !== 'ไม่ระบุหน่วยงาน' ? 'cursor-pointer hover:bg-orange-100 hover:border-orange-300' : ''} transition bg-orange-50 text-orange-800 border border-orange-200 px-3 py-1.5 rounded-md text-sm flex items-center gap-2`;
+                    badge.innerHTML = `<span class="font-medium truncate max-w-[150px]" title="${d[0]}">${d[0]}</span><span class="bg-white px-2 py-0.5 rounded-full text-xs font-bold text-orange-600 shadow-sm">${d[1]}</span>`;
+                    badge.onclick = () => setFilterFromBadge('dept', d[0]);
+                    deptContainer.appendChild(badge);
+                });
+            }
         }
 
         window.renderTable = () => {
@@ -306,6 +763,9 @@
             
             if(paginated.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-gray-500">ไม่พบข้อมูลที่ค้นหา</td></tr>`;
+                document.getElementById('pageInfo').innerText = `แสดงรายการที่ 0 ถึง 0`;
+                document.getElementById('prevBtn').disabled = true;
+                document.getElementById('nextBtn').disabled = true;
                 return;
             }
             
@@ -347,13 +807,24 @@
 
         window.showModal = (id) => {
             const a = allAssets.find(x => x.id === id);
+            if (!a) return;
+            const pageBaseUrl = window.location.origin + window.location.pathname;
+            const scanUrl = `${pageBaseUrl}?id=${encodeURIComponent(a.id)}`;
+            const qrPreviewUrl = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(scanUrl)}`;
+
             document.getElementById('modalBody').innerHTML = `
-                <div class="bg-blue-50 p-5 rounded-xl mb-6 border border-blue-200">
-                    <h4 class="text-2xl font-bold text-[#1e3a8a]">${a.name || '-'}</h4>
-                    <p class="text-blue-700 font-mono mt-1 font-semibold">รหัสสินทรัพย์: ${a.assetId || '-'}</p>
+                <div class="bg-blue-50 p-5 rounded-xl mb-6 border border-blue-200 flex flex-col sm:flex-row justify-between items-center gap-4">
+                    <div>
+                        <h4 class="text-2xl font-bold text-[#1e3a8a]">${a.name || '-'}</h4>
+                        <p class="text-blue-700 font-mono mt-1 font-semibold">รหัสสินทรัพย์: ${a.assetId || '-'}</p>
+                    </div>
+                    <div class="bg-white p-2 rounded-lg border border-blue-200 shadow-sm text-center shrink-0">
+                        <img src="${qrPreviewUrl}" alt="QR Code" class="w-24 h-24 mx-auto">
+                        <span class="text-[10px] text-gray-500 block mt-1">QR ประจำทรัพย์สิน</span>
+                    </div>
                 </div>
                 <div class="grid grid-cols-2 gap-y-6 gap-x-4">
-                    <div><p class="text-sm text-gray-500 mb-1">ประเภท</p><p class="font-semibold text-lg">${a.category || '-'}</p></div>
+                    <div><p class="text-sm text-gray-500 mb-1">หมวดหมู่ / ประเภท</p><p class="font-semibold text-lg">${a.category || '-'}</p></div>
                     <div><p class="text-sm text-gray-500 mb-1">ชนิด</p><p class="font-semibold text-lg">${a.type || '-'}</p></div>
                     <div><p class="text-sm text-gray-500 mb-1">วันที่ได้มา</p><p class="font-medium">${a.acquiredDate || '-'}</p></div>
                     <div><p class="text-sm text-gray-500 mb-1">ราคาที่ได้มา</p><p class="font-bold text-xl text-orange-600">฿ ${(a.price||0).toLocaleString(undefined, {minimumFractionDigits: 2})}</p></div>
@@ -366,7 +837,129 @@
             document.getElementById('assetModal').classList.remove('hidden');
         };
 
-        // ระบบพิมพ์รายงานที่ปรับให้แสดง "ชื่อตัวกรอง"
+        // 📱 ระบบเลือกพิมพ์ QR Code (16 ป้าย / หน้า A4)
+        window.openQrModal = () => {
+            if (filteredAssets.length === 0) {
+                Swal.fire('ไม่มีข้อมูล', 'โปรดเลือกหรือค้นหาข้อมูลเพื่อพิมพ์ QR Code', 'warning');
+                return;
+            }
+            selectedQrIds = filteredAssets.slice(0, 16).map(a => a.id);
+            renderQrBatchButtons();
+            renderQrAssetList();
+            document.getElementById('qrModal').classList.remove('hidden');
+        };
+
+        window.closeQrModal = () => {
+            document.getElementById('qrModal').classList.add('hidden');
+        };
+
+        function renderQrBatchButtons() {
+            const batchContainer = document.getElementById('qrBatchButtons');
+            batchContainer.innerHTML = '';
+            const total = filteredAssets.length;
+            const batchSize = 16;
+            for (let i = 0; i < Math.ceil(total / batchSize); i++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = "text-xs bg-white hover:bg-blue-100 text-blue-900 border border-blue-200 px-3 py-1.5 rounded-md font-semibold transition shadow-sm";
+                btn.innerText = `ชุดที่ ${i + 1} (${i * batchSize + 1}-${Math.min((i + 1) * batchSize, total)})`;
+                btn.onclick = () => {
+                    selectedQrIds = filteredAssets.slice(i * 16, i * 16 + 16).map(a => a.id);
+                    renderQrAssetList();
+                };
+                batchContainer.appendChild(btn);
+            }
+        }
+
+        window.selectFirst16 = () => {
+            selectedQrIds = filteredAssets.slice(0, 16).map(a => a.id);
+            renderQrAssetList();
+        };
+
+        window.deselectAllQr = () => {
+            selectedQrIds = [];
+            renderQrAssetList();
+        };
+
+        function renderQrAssetList() {
+            const listContainer = document.getElementById('qrAssetList');
+            listContainer.innerHTML = '';
+            // แสดงรายการสูงสุด 200 รายการแรกในหน้าเลือกเพื่อความลื่นไหล (ผู้ใช้สามารถใช้ตัวกรองด้านนอกหรือกดปุ่มชุดรายการได้ทั้งหมด)
+            const displayList = filteredAssets.slice(0, 200);
+            displayList.forEach(a => {
+                const isChecked = selectedQrIds.includes(a.id);
+                const card = document.createElement('label');
+                card.className = `flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition select-none ${isChecked ? 'bg-blue-100 border-blue-400' : 'bg-white border-gray-200 hover:bg-gray-100'}`;
+                card.innerHTML = `
+                    <input type="checkbox" class="mt-0.5 w-4 h-4 text-blue-600 rounded" ${isChecked ? 'checked' : ''} onchange="toggleQrSelect('${a.id}', this.checked)">
+                    <div class="text-xs overflow-hidden leading-snug">
+                        <div class="font-bold text-blue-900 font-mono truncate">${a.assetId || '-'}</div>
+                        <div class="text-gray-800 font-semibold truncate">${a.name || '-'}</div>
+                        <div class="text-gray-500 truncate mt-0.5">${a.department || '-'}</div>
+                    </div>
+                `;
+                listContainer.appendChild(card);
+            });
+            document.getElementById('qrSelectedCount').innerText = selectedQrIds.length;
+        }
+
+        window.toggleQrSelect = (id, checked) => {
+            if (checked) {
+                if (selectedQrIds.length >= 16) {
+                    Swal.fire('ข้อจำกัด', 'สามารถเลือกพิมพ์ได้สูงสุดครั้งละ 16 ป้ายต่อหน้า A4', 'info');
+                    renderQrAssetList();
+                    return;
+                }
+                if (!selectedQrIds.includes(id)) selectedQrIds.push(id);
+            } else {
+                selectedQrIds = selectedQrIds.filter(x => x !== id);
+            }
+            renderQrAssetList();
+        };
+
+        window.executeQrPrint = () => {
+            if (selectedQrIds.length === 0) {
+                Swal.fire('แจ้งเตือน', 'กรุณาเลือกรายการทรัพย์สินอย่างน้อย 1 รายการ', 'warning');
+                return;
+            }
+            const targetAssets = filteredAssets.filter(a => selectedQrIds.includes(a.id));
+            const pageBaseUrl = window.location.origin + window.location.pathname;
+            const printArea = document.getElementById('printArea');
+            
+            let cardsHtml = '';
+            targetAssets.forEach((a) => {
+                const scanUrl = `${pageBaseUrl}?id=${encodeURIComponent(a.id)}`;
+                const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(scanUrl)}`;
+                cardsHtml += `
+                    <div class="qr-card">
+                        <div class="qr-img-box"><img src="${qrImgUrl}" alt="QR Code" /></div>
+                        <div class="qr-details">
+                            <div class="qr-asset-id">รหัส: ${a.assetId || '-'}</div>
+                            <div class="qr-asset-name">${a.name || '-'}</div>
+                            <div class="qr-dept">${a.department || '-'}</div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            printArea.innerHTML = `<div class="qr-page">${cardsHtml}</div>`;
+            closeQrModal();
+
+            const qrImgs = printArea.querySelectorAll('img');
+            let loadedCount = 0; let isPrinted = false;
+            const triggerPrint = () => { if (!isPrinted) { isPrinted = true; window.print(); } };
+
+            if (qrImgs.length === 0) triggerPrint();
+            else {
+                qrImgs.forEach(img => {
+                    if (img.complete) { loadedCount++; if (loadedCount >= qrImgs.length) triggerPrint(); }
+                    else { img.onload = img.onerror = () => { loadedCount++; if (loadedCount >= qrImgs.length) triggerPrint(); }; }
+                });
+                setTimeout(triggerPrint, 1500);
+            }
+        };
+
+        // 🖨️ ระบบพิมพ์รายงานตาราง
         window.printReport = () => {
             if (filteredAssets.length === 0) {
                 Swal.fire('ไม่มีข้อมูล', 'โปรดเลือกข้อมูลเพื่อพิมพ์รายงาน', 'warning');
@@ -376,14 +969,13 @@
             const printArea = document.getElementById('printArea');
             const totalValue = filteredAssets.reduce((sum, a) => sum + (parseFloat(a.price) || 0), 0);
             
-            // ดึงข้อความจากตัวกรองปัจจุบันมาเพื่อแสดงในหัวกระดาษ
             const searchKw = document.getElementById('searchInput').value.trim();
             const cat = document.getElementById('catFilter').value;
             const dept = document.getElementById('deptFilter').value;
             
             let filterTexts = [];
             if (searchKw) filterTexts.push(`ค้นหา: "${searchKw}"`);
-            if (cat) filterTexts.push(`ประเภท: ${cat}`);
+            if (cat) filterTexts.push(`หมวดหมู่: ${cat}`);
             if (dept) filterTexts.push(`หน่วยงาน: ${dept}`);
             
             const filterDisplay = filterTexts.length > 0 
@@ -405,7 +997,7 @@
                             <th style="width: 5%;" class="text-center">ลำดับ</th>
                             <th style="width: 15%;">รหัสสินทรัพย์</th>
                             <th style="width: 35%;">ชื่อสินทรัพย์</th>
-                            <th style="width: 15%;">ประเภท</th>
+                            <th style="width: 15%;">หมวดหมู่</th>
                             <th style="width: 15%;">หน่วยงาน</th>
                             <th style="width: 15%;" class="text-right">ราคา (บาท)</th>
                         </tr>
@@ -483,6 +1075,7 @@
                         });
                         try {
                             await update(ref(db), updates);
+                            isDeptPopulated = false;
                             Swal.fire('นำเข้าสำเร็จ!', `อัปโหลดเข้าระบบทั้งหมด ${count} รายการ`, 'success');
                             document.getElementById('csvFileInput').value = '';
                         } catch(err) { Swal.fire('ข้อผิดพลาด Database', err.message, 'error'); }
@@ -492,7 +1085,7 @@
             reader.readAsText(file, "UTF-8");
         });
 
-       window.deleteAsset = (id) => {
+        window.deleteAsset = (id) => {
             Swal.fire({
                 title: 'ยืนยันการลบข้อมูล?',
                 text: 'กรุณากรอกรหัสผ่าน 6 หลักเพื่อยืนยันสิทธิ์',
@@ -566,6 +1159,7 @@
                     await set(ref(db, 'assets/' + key), assetData);
                     Swal.fire('สำเร็จ', 'เพิ่มข้อมูลใหม่แล้ว', 'success');
                 }
+                isDeptPopulated = false;
                 document.getElementById('cancelBtn').click();
             } catch(err) { Swal.fire('ข้อผิดพลาด', err.message, 'error'); }
         });
