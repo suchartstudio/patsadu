@@ -218,17 +218,17 @@
                         </div>
                         <div class="col-span-1 md:col-span-4"><label class="block font-semibold mb-1 text-sm text-gray-600">รายละเอียดเพิ่มเติม</label><textarea id="f_details" rows="2" class="w-full p-2 border rounded focus:ring-2 focus:ring-[#1e3a8a]"></textarea></div>
 
-                        <!-- ส่วนแนบภาพถ่ายทรัพย์สิน (อัปโหลดผ่าน Cloudinary) -->
+                        <!-- ส่วนแนบภาพถ่ายทรัพย์สิน (1 ภาพต่อรายการ + บีบอัดก่อนอัปโหลด) -->
                         <div class="col-span-1 md:col-span-4 bg-blue-50/70 p-4 rounded-xl border border-dashed border-blue-300">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
                                 <div>
-                                    <label class="block font-bold text-sm text-[#1e3a8a]">📸 ภาพถ่ายทรัพย์สิน (รองรับหลายภาพ)</label>
-                                    <p class="text-xs text-gray-500">อัปโหลดขึ้น Cloudinary อัตโนมัติเมื่อกดบันทึกข้อมูล (ไม่เกิน 10 MB ต่อภาพ)</p>
+                                    <label class="block font-bold text-sm text-[#1e3a8a]">📸 ภาพถ่ายทรัพย์สิน (รายการละ 1 ภาพ)</label>
+                                    <p class="text-xs text-gray-500">ระบบจะย่อและบีบอัดภาพอัตโนมัติ (ด้านยาวไม่เกิน 800 px, JPEG คุณภาพ 72%) ให้เหมาะกับหน้าจอมือถือและประหยัดพื้นที่ก่อนอัปโหลด</p>
                                 </div>
-                                <div class="flex flex-wrap gap-2">
+                                <div class="flex flex-wrap gap-2 shrink-0">
                                     <label class="cursor-pointer bg-[#1e3a8a] hover:bg-blue-800 text-white px-3.5 py-2 rounded-lg text-sm font-semibold shadow-sm transition inline-flex items-center gap-1.5">
                                         📁 เลือกรูปภาพ
-                                        <input type="file" id="f_images" accept="image/*" multiple class="hidden">
+                                        <input type="file" id="f_images" accept="image/*" class="hidden">
                                     </label>
                                     <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-sm font-semibold shadow-sm transition inline-flex items-center gap-1.5">
                                         📷 ถ่ายภาพ
@@ -236,13 +236,13 @@
                                     </label>
                                 </div>
                             </div>
-                            <div id="formImagePreview" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
-                                <p class="col-span-full text-xs text-gray-400 py-2">ยังไม่ได้เลือกรูปภาพ</p>
+                            <div id="formImagePreview" class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                                <p class="text-xs text-gray-400 py-2">ยังไม่ได้เลือกรูปภาพ</p>
                             </div>
                         </div>
 
                         <div class="col-span-1 md:col-span-4 flex gap-4 mt-2">
-                            <button type="submit" id="saveAssetBtn" class="bg-[#1e3a8a] text-white px-8 py-2 rounded-lg font-bold hover:bg-blue-800 shadow">💾 บันทึกข้อมูล</button>
+                            <button type="submit" id="saveAssetBtn" class="bg-[#1e3a8a] text-white px-8 py-2 rounded-lg font-bold hover:bg-blue-800 shadow disabled:opacity-50">💾 บันทึกข้อมูล</button>
                             <button type="button" id="cancelBtn" class="hidden bg-gray-300 text-gray-700 px-8 py-2 rounded-lg font-bold hover:bg-gray-400">ยกเลิก</button>
                         </div>
                     </form>
@@ -332,7 +332,7 @@
         </main>
     </div>
 
-    <!-- Modal รายละเอียดทรัพย์สิน (Pop-up + Gallery สไลด์โชว์) -->
+    <!-- Modal รายละเอียดทรัพย์สิน (Pop-up แสดง 1 ภาพ) -->
     <div id="assetModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 hidden flex items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full mx-auto overflow-hidden flex flex-col max-h-[95vh]">
             <div class="bg-[#1e3a8a] text-white p-5 flex justify-between items-center shrink-0">
@@ -396,7 +396,11 @@
         const CLOUDINARY_CLOUD_NAME = "dk0ypev4m";
         const CLOUDINARY_UPLOAD_PRESET = "khonkaen_preset";
         const CLOUDINARY_UPLOAD_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`;
-        const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB ต่อภาพ
+
+        // ตั้งค่าการบีบอัดภาพสำหรับหน้าจอมือถือ
+        const MAX_RAW_IMAGE_SIZE_BYTES = 25 * 1024 * 1024; // รับไฟล์ต้นฉบับจากกล้องมือถือได้สูงสุด 25 MB ก่อนบีบอัด
+        const MOBILE_MAX_DIMENSION = 800; // ด้านที่ยาวที่สุดไม่เกิน 800 px
+        const MOBILE_JPEG_QUALITY = 0.72; // คุณภาพ JPEG 72%
 
         let allAssets = [], filteredAssets = [];
         let savedCategories = {};
@@ -408,11 +412,10 @@
         let selectedQrIds = [];
         let hasAutoOpenedModal = false;
 
-        // สถานะรูปภาพในฟอร์มเพิ่ม/แก้ไข และใน Modal
-        let formExistingImages = [];
-        let formPendingFiles = []; // [{ file, previewUrl }]
+        // สถานะรูปภาพในฟอร์มเพิ่ม/แก้ไข (1 ภาพต่อรายการ)
+        let formExistingImageUrl = '';
+        let formPendingImage = null; // { blob, previewUrl, originalSize, compressedSize, width, height, fileName }
         let currentModalAssetId = null;
-        let currentModalSlideIndex = 0;
 
         const urlParams = new URLSearchParams(window.location.search);
         const targetIdFromUrl = urlParams.get('id');
@@ -434,32 +437,131 @@
             return '';
         }
 
-        // ดึงรายการรูปภาพทั้งหมดของทรัพย์สิน (รองรับทั้ง images Array และ imageUrl เดี่ยว)
-        function getAssetImages(asset) {
-            if (!asset) return [];
-            const list = [];
-            if (Array.isArray(asset.images)) {
-                asset.images.forEach(url => {
-                    const safe = safeImageUrl(url);
-                    if (safe && !list.includes(safe)) list.push(safe);
-                });
-            } else if (asset.images && typeof asset.images === 'object') {
-                Object.values(asset.images).forEach(url => {
-                    const safe = safeImageUrl(url);
-                    if (safe && !list.includes(safe)) list.push(safe);
-                });
-            }
-            const primary = safeImageUrl(asset.imageUrl);
-            if (primary && !list.includes(primary)) {
-                list.unshift(primary);
-            }
-            return list;
+        function formatBytes(bytes) {
+            if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+            if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
         }
 
-        // ฟังก์ชันอัปโหลดภาพขึ้น Cloudinary
-        async function uploadFileToCloudinary(file) {
+        function getExtFromMime(mime) {
+            if (mime === 'image/png') return 'png';
+            if (mime === 'image/webp') return 'webp';
+            return 'jpg';
+        }
+
+        // ดึงภาพหลักเพียง 1 ภาพ (รองรับข้อมูลเก่าที่มีฟิลด์ images Array เป็นค่าสำรอง)
+        function getPrimaryAssetImage(asset) {
+            if (!asset) return '';
+            const primary = safeImageUrl(asset.imageUrl);
+            if (primary) return primary;
+            if (Array.isArray(asset.images)) {
+                for (const url of asset.images) {
+                    const safe = safeImageUrl(url);
+                    if (safe) return safe;
+                }
+            } else if (asset.images && typeof asset.images === 'object') {
+                for (const url of Object.values(asset.images)) {
+                    const safe = safeImageUrl(url);
+                    if (safe) return safe;
+                }
+            }
+            return '';
+        }
+
+        function validateSingleImageFile(file) {
+            if (!file) return false;
+            if (!file.type || !file.type.startsWith('image/')) {
+                Swal.fire('ไฟล์ไม่ถูกต้อง', 'กรุณาเลือกไฟล์รูปภาพเท่านั้น', 'warning');
+                return false;
+            }
+            if (file.size > MAX_RAW_IMAGE_SIZE_BYTES) {
+                Swal.fire('ไฟล์มีขนาดใหญ่เกินไป', 'กรุณาเลือกไฟล์รูปภาพขนาดไม่เกิน 25 MB', 'warning');
+                return false;
+            }
+            return true;
+        }
+
+        function loadImageFromFile(file) {
+            return new Promise((resolve, reject) => {
+                const tempUrl = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    URL.revokeObjectURL(tempUrl);
+                    resolve(img);
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(tempUrl);
+                    reject(new Error('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้'));
+                };
+                img.src = tempUrl;
+            });
+        }
+
+        // ย่อขนาดและบีบอัดภาพด้วย HTML5 Canvas ให้เหมาะสำหรับการแสดงผลบนอุปกรณ์มือถือ
+        async function compressImageForMobile(file) {
+            const img = await loadImageFromFile(file);
+            const origW = img.naturalWidth || img.width;
+            const origH = img.naturalHeight || img.height;
+
+            if (!origW || !origH) {
+                throw new Error('ไม่พบขนาดความละเอียดของรูปภาพ');
+            }
+
+            const scale = Math.min(1, MOBILE_MAX_DIMENSION / Math.max(origW, origH));
+            const targetW = Math.max(1, Math.round(origW * scale));
+            const targetH = Math.max(1, Math.round(origH * scale));
+
+            const canvas = document.createElement('canvas');
+            canvas.width = targetW;
+            canvas.height = targetH;
+
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                throw new Error('เบราว์เซอร์ไม่รองรับการบีบอัดภาพ');
+            }
+
+            // เติมพื้นหลังสีขาวเพื่อป้องกันไฟล์ PNG โปร่งใสเปลี่ยนพื้นหลังเป็นสีดำเมื่อแปลงเป็น JPEG
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+
+            const blob = await new Promise((resolve, reject) => {
+                canvas.toBlob(
+                    (result) => result ? resolve(result) : reject(new Error('บีบอัดไฟล์รูปภาพไม่สำเร็จ')),
+                    'image/jpeg',
+                    MOBILE_JPEG_QUALITY
+                );
+            });
+
+            // หากไฟล์เดิมมีขนาดไม่เกิน 800 px และเล็กกว่าหลังบีบอัด ให้ใช้ไฟล์เดิมเพื่อไม่ให้ขนาดเพิ่ม
+            const isSmallOriginalFormat = ['image/jpeg', 'image/webp', 'image/png'].includes(file.type);
+            if (scale === 1 && blob.size >= file.size && isSmallOriginalFormat) {
+                return {
+                    blob: file,
+                    originalSize: file.size,
+                    compressedSize: file.size,
+                    width: targetW,
+                    height: targetH,
+                    fileName: `asset_${Date.now()}.${getExtFromMime(file.type)}`
+                };
+            }
+
+            return {
+                blob,
+                originalSize: file.size,
+                compressedSize: blob.size,
+                width: targetW,
+                height: targetH,
+                fileName: `asset_${Date.now()}.jpg`
+            };
+        }
+
+        // อัปโหลดไฟล์ที่บีบอัดแล้วขึ้น Cloudinary
+        async function uploadCompressedBlobToCloudinary(blob, fileName) {
             const formData = new FormData();
-            formData.append('file', file);
+            formData.append('file', blob, fileName || `asset_${Date.now()}.jpg`);
             formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
 
             const res = await fetch(CLOUDINARY_UPLOAD_URL, {
@@ -474,96 +576,120 @@
             return data.secure_url;
         }
 
-        function validateImageFiles(fileList) {
-            const valid = [];
-            const rejected = [];
-            Array.from(fileList || []).forEach(file => {
-                if (!file.type || !file.type.startsWith('image/')) {
-                    rejected.push(`${file.name} (ไม่ใช่ไฟล์รูปภาพ)`);
-                    return;
-                }
-                if (file.size > MAX_IMAGE_SIZE_BYTES) {
-                    rejected.push(`${file.name} (ขนาดเกิน 10 MB)`);
-                    return;
-                }
-                valid.push(file);
-            });
-            if (rejected.length > 0) {
-                Swal.fire('บางไฟล์ไม่สามารถเพิ่มได้', rejected.join('<br>'), 'warning');
+        function clearFormPendingImage() {
+            if (formPendingImage && formPendingImage.previewUrl) {
+                URL.revokeObjectURL(formPendingImage.previewUrl);
             }
-            return valid;
+            formPendingImage = null;
         }
 
-        function clearFormPendingFiles() {
-            formPendingFiles.forEach(item => {
-                if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-            });
-            formPendingFiles = [];
-        }
-
-        function renderFormImagePreviews() {
+        function renderFormImagePreview() {
             const container = document.getElementById('formImagePreview');
             container.innerHTML = '';
 
-            if (formExistingImages.length === 0 && formPendingFiles.length === 0) {
-                container.innerHTML = '<p class="col-span-full text-xs text-gray-400 py-2">ยังไม่ได้เลือกรูปภาพ</p>';
+            if (formPendingImage) {
+                const savedPct = formPendingImage.originalSize > 0
+                    ? Math.round((1 - formPendingImage.compressedSize / formPendingImage.originalSize) * 100)
+                    : 0;
+                const sizeNote = savedPct > 0
+                    ? `เดิม ${formatBytes(formPendingImage.originalSize)} → เหลือ <b>${formatBytes(formPendingImage.compressedSize)}</b> (ลดลง ${savedPct}%)`
+                    : `ขนาด <b>${formatBytes(formPendingImage.compressedSize)}</b> (เหมาะสำหรับอัปโหลดแล้ว)`;
+
+                const previewBox = document.createElement('div');
+                previewBox.className = 'relative w-28 h-28 shrink-0 rounded-xl overflow-hidden border-2 border-emerald-500 bg-white shadow-sm';
+                previewBox.innerHTML = `
+                    <img src="${escapeHtml(formPendingImage.previewUrl)}" alt="ภาพรออัปโหลด" class="w-full h-full object-cover">
+                    <span class="absolute bottom-1 left-1 bg-emerald-600/90 text-white text-[10px] px-1.5 py-0.5 rounded font-semibold">รออัปโหลด</span>
+                `;
+
+                const meta = document.createElement('div');
+                meta.className = 'text-xs text-gray-700 space-y-1.5';
+                meta.innerHTML = `
+                    <p class="font-bold text-emerald-700">${formExistingImageUrl ? 'ภาพใหม่ (จะบันทึกแทนที่ภาพเดิม)' : 'เตรียมพร้อมอัปโหลด 1 ภาพ'}</p>
+                    <p>${sizeNote}</p>
+                    <p class="text-gray-500">ความละเอียดหลังย่อ: <b>${formPendingImage.width} × ${formPendingImage.height} px</b></p>
+                `;
+
+                const cancelNewBtn = document.createElement('button');
+                cancelNewBtn.type = 'button';
+                cancelNewBtn.className = 'bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1 rounded-md text-xs font-bold transition';
+                cancelNewBtn.textContent = formExistingImageUrl ? '↩ ยกเลิกภาพใหม่ (ใช้ภาพเดิม)' : '🗑️ ยกเลิกภาพนี้';
+                cancelNewBtn.onclick = () => {
+                    clearFormPendingImage();
+                    renderFormImagePreview();
+                };
+                meta.appendChild(cancelNewBtn);
+
+                container.appendChild(previewBox);
+                container.appendChild(meta);
                 return;
             }
 
-            formExistingImages.forEach((url, idx) => {
-                const safeUrl = safeImageUrl(url);
-                if (!safeUrl) return;
-                const card = document.createElement('div');
-                card.className = 'relative group rounded-lg overflow-hidden border border-gray-200 bg-white shadow-sm aspect-square';
-                card.innerHTML = `
-                    <img src="${escapeHtml(safeUrl)}" alt="รูปภาพที่บันทึกแล้ว" class="w-full h-full object-cover">
-                    <span class="absolute bottom-1 left-1 bg-blue-700/85 text-white text-[10px] px-1.5 py-0.5 rounded font-semibold">${idx === 0 ? 'ภาพหลัก' : 'บันทึกแล้ว'}</span>
-                `;
-                const rmBtn = document.createElement('button');
-                rmBtn.type = 'button';
-                rmBtn.title = 'ลบรูปภาพนี้';
-                rmBtn.className = 'absolute top-1 right-1 bg-red-600 hover:bg-red-700 text-white w-6 h-6 rounded-full text-xs font-bold shadow flex items-center justify-center';
-                rmBtn.textContent = '×';
-                rmBtn.onclick = () => {
-                    formExistingImages.splice(idx, 1);
-                    renderFormImagePreviews();
-                };
-                card.appendChild(rmBtn);
-                container.appendChild(card);
-            });
+            if (formExistingImageUrl) {
+                const safeUrl = safeImageUrl(formExistingImageUrl);
+                if (!safeUrl) {
+                    container.innerHTML = '<p class="text-xs text-gray-400 py-2">ยังไม่ได้เลือกรูปภาพ</p>';
+                    return;
+                }
 
-            formPendingFiles.forEach((item, idx) => {
-                const card = document.createElement('div');
-                card.className = 'relative group rounded-lg overflow-hidden border-2 border-emerald-400 bg-white shadow-sm aspect-square';
-                card.innerHTML = `
-                    <img src="${escapeHtml(item.previewUrl)}" alt="รูปภาพรออัปโหลด" class="w-full h-full object-cover">
-                    <span class="absolute bottom-1 left-1 bg-emerald-600/90 text-white text-[10px] px-1.5 py-0.5 rounded font-semibold">รออัปโหลด</span>
+                const previewBox = document.createElement('div');
+                previewBox.className = 'relative w-28 h-28 shrink-0 rounded-xl overflow-hidden border border-blue-200 bg-white shadow-sm';
+                previewBox.innerHTML = `
+                    <img src="${escapeHtml(safeUrl)}" alt="ภาพที่บันทึกแล้ว" class="w-full h-full object-cover">
+                    <span class="absolute bottom-1 left-1 bg-blue-700/85 text-white text-[10px] px-1.5 py-0.5 rounded font-semibold">ภาพปัจจุบัน</span>
                 `;
-                const rmBtn = document.createElement('button');
-                rmBtn.type = 'button';
-                rmBtn.title = 'ยกเลิกรูปภาพนี้';
-                rmBtn.className = 'absolute top-1 right-1 bg-red-600 hover:bg-red-700 text-white w-6 h-6 rounded-full text-xs font-bold shadow flex items-center justify-center';
-                rmBtn.textContent = '×';
-                rmBtn.onclick = () => {
-                    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-                    formPendingFiles.splice(idx, 1);
-                    renderFormImagePreviews();
+
+                const meta = document.createElement('div');
+                meta.className = 'text-xs text-gray-600 space-y-1.5';
+                meta.innerHTML = `<p class="font-semibold text-[#1e3a8a]">มีภาพถ่ายบันทึกอยู่แล้ว 1 ภาพ</p><p class="text-gray-500">กดปุ่มเลือกรูปภาพหรือถ่ายภาพด้านบนหากต้องการเปลี่ยนภาพใหม่</p>`;
+
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'bg-red-100 hover:bg-red-200 text-red-700 px-3 py-1 rounded-md text-xs font-bold border border-red-200 transition';
+                removeBtn.textContent = '🗑️ นำภาพนี้ออก';
+                removeBtn.onclick = () => {
+                    formExistingImageUrl = '';
+                    renderFormImagePreview();
                 };
-                card.appendChild(rmBtn);
-                container.appendChild(card);
-            });
+                meta.appendChild(removeBtn);
+
+                container.appendChild(previewBox);
+                container.appendChild(meta);
+                return;
+            }
+
+            container.innerHTML = '<p class="text-xs text-gray-400 py-2">ยังไม่ได้เลือกรูปภาพ</p>';
         }
 
-        function handleFormImageSelection(e) {
-            const validFiles = validateImageFiles(e.target.files);
-            validFiles.forEach(file => {
-                formPendingFiles.push({
-                    file,
-                    previewUrl: URL.createObjectURL(file)
-                });
-            });
+        async function handleFormImageSelection(e) {
+            const file = e.target.files?.[0];
             e.target.value = '';
-            renderFormImagePreviews();
+            if (!file) return;
+            if (!validateSingleImageFile(file)) return;
+
+            const saveBtn = document.getElementById('saveAssetBtn');
+            saveBtn.disabled = true;
+            Swal.fire({
+                title: 'กำลังบีบอัดภาพ...',
+                text: 'กำลังย่อความละเอียดให้เหมาะสำหรับดูบนมือถือ',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            try {
+                const compressed = await compressImageForMobile(file);
+                clearFormPendingImage();
+                formPendingImage = {
+                    ...compressed,
+                    previewUrl: URL.createObjectURL(compressed.blob)
+                };
+                Swal.close();
+                renderFormImagePreview();
+            } catch (err) {
+                Swal.fire('ไม่สามารถประมวลผลภาพได้', err.message, 'error');
+            } finally {
+                saveBtn.disabled = false;
+            }
         }
 
         document.getElementById('f_images').addEventListener('change', handleFormImageSelection);
@@ -575,7 +701,7 @@
             document.querySelectorAll('.admin-col').forEach(el => el.classList.toggle('hidden', !isAdmin));
             document.getElementById('toggleAdminBtn').innerHTML = isAdmin ? '👁️ ปิดโหมดผู้ดูแลระบบ' : '🔒 เปิดโหมดผู้ดูแลระบบ';
             if (!document.getElementById('assetModal').classList.contains('hidden') && currentModalAssetId && !window.isGuestMode) {
-                showModal(currentModalAssetId, true);
+                showModal(currentModalAssetId);
             }
         });
 
@@ -623,7 +749,7 @@
                 hasAutoOpenedModal = true;
             } else if (!document.getElementById('assetModal').classList.contains('hidden') && currentModalAssetId) {
                 if (allAssets.some(a => a.id === currentModalAssetId)) {
-                    showModal(currentModalAssetId, true);
+                    showModal(currentModalAssetId);
                 }
             }
         });
@@ -1042,11 +1168,10 @@
             }
             
             paginated.forEach(a => {
-                const imgs = getAssetImages(a);
-                const thumbHtml = imgs.length > 0
-                    ? `<div class="relative w-14 h-14 shrink-0 rounded-lg overflow-hidden border border-gray-200 bg-gray-100 shadow-sm">
-                         <img src="${escapeHtml(imgs[0])}" alt="${escapeHtml(a.name || '')}" loading="lazy" class="w-full h-full object-cover">
-                         ${imgs.length > 1 ? `<span class="absolute bottom-0 right-0 bg-black/70 text-white text-[10px] px-1 rounded-tl font-bold">${imgs.length}</span>` : ''}
+                const imgUrl = getPrimaryAssetImage(a);
+                const thumbHtml = imgUrl
+                    ? `<div class="w-14 h-14 shrink-0 rounded-lg overflow-hidden border border-gray-200 bg-gray-100 shadow-sm">
+                         <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(a.name || '')}" loading="lazy" class="w-full h-full object-cover">
                        </div>`
                     : `<div class="w-14 h-14 shrink-0 rounded-lg border border-dashed border-gray-300 bg-gray-50 flex items-center justify-center text-gray-300 text-xl" title="ยังไม่มีภาพถ่าย">📷</div>`;
 
@@ -1109,51 +1234,49 @@
         window.closeAssetModal = () => {
             document.getElementById('assetModal').classList.add('hidden');
             currentModalAssetId = null;
-            currentModalSlideIndex = 0;
         };
 
-        // เพิ่มรูปภาพโดยตรงจากใน Modal (โหมดผู้ดูแลระบบ)
-        async function uploadPhotosDirectlyToAsset(assetId, files) {
-            const validFiles = validateImageFiles(files);
-            if (validFiles.length === 0) return;
-
-            const asset = allAssets.find(x => x.id === assetId);
-            if (!asset) return;
+        // บีบอัดและอัปโหลดภาพถ่าย 1 ภาพแทนที่โดยตรงจากใน Modal (โหมดผู้ดูแลระบบ)
+        async function uploadPhotoDirectlyToAsset(assetId, files) {
+            const file = files?.[0];
+            if (!validateSingleImageFile(file)) return;
 
             Swal.fire({
-                title: 'กำลังอัปโหลดภาพถ่าย...',
-                html: `<span id="modalUploadStatus">กำลังส่งภาพที่ 1 / ${validFiles.length}</span>`,
+                title: 'กำลังบีบอัดภาพ...',
+                text: 'กำลังย่อความละเอียดให้เหมาะสำหรับหน้าจอมือถือ',
                 allowOutsideClick: false,
                 didOpen: () => Swal.showLoading()
             });
 
             try {
-                const uploadedUrls = [];
-                for (let i = 0; i < validFiles.length; i++) {
-                    const statusEl = document.getElementById('modalUploadStatus');
-                    if (statusEl) statusEl.innerText = `กำลังส่งภาพที่ ${i + 1} / ${validFiles.length}`;
-                    const url = await uploadFileToCloudinary(validFiles[i]);
-                    uploadedUrls.push(url);
-                }
-
-                const existing = getAssetImages(asset);
-                const merged = [...existing, ...uploadedUrls];
-
-                await update(ref(db, 'assets/' + assetId), {
-                    images: merged,
-                    imageUrl: merged[0] || ''
+                const compressed = await compressImageForMobile(file);
+                Swal.update({
+                    title: 'กำลังอัปโหลดภาพ...',
+                    text: `${formatBytes(compressed.originalSize)} → ${formatBytes(compressed.compressedSize)} (${compressed.width}×${compressed.height} px)`
                 });
 
-                currentModalSlideIndex = existing.length;
-                showModal(assetId, true);
-                Swal.fire({ title: 'อัปโหลดสำเร็จ!', text: `เพิ่มภาพถ่าย ${uploadedUrls.length} ภาพเรียบร้อย`, icon: 'success', timer: 1400, showConfirmButton: false });
+                const url = await uploadCompressedBlobToCloudinary(compressed.blob, compressed.fileName);
+
+                await update(ref(db, 'assets/' + assetId), {
+                    imageUrl: url,
+                    images: null
+                });
+
+                showModal(assetId);
+                Swal.fire({
+                    title: 'บันทึกภาพสำเร็จ!',
+                    html: `ขนาดไฟล์: ${formatBytes(compressed.originalSize)} → <b>${formatBytes(compressed.compressedSize)}</b><br>ความละเอียด: <b>${compressed.width} × ${compressed.height} px</b>`,
+                    icon: 'success',
+                    timer: 2000,
+                    showConfirmButton: false
+                });
             } catch (err) {
                 Swal.fire('อัปโหลดไม่สำเร็จ', err.message, 'error');
             }
         }
 
-        // ลบรูปภาพรายใบออกจากรายการทรัพย์สิน (ลบออกจาก Firebase)
-        async function deleteSingleImageFromAsset(assetId, urlToDelete) {
+        // ลบรูปภาพออกจากรายการทรัพย์สิน (ลบออกจาก Firebase)
+        async function deleteImageFromAsset(assetId) {
             const res = await Swal.fire({
                 title: 'ลบรูปภาพนี้?',
                 text: 'ระบบจะนำภาพนี้ออกจากรายการทรัพย์สินในฐานข้อมูลทันที',
@@ -1165,69 +1288,48 @@
             });
             if (!res.isConfirmed) return;
 
-            const asset = allAssets.find(x => x.id === assetId);
-            if (!asset) return;
-
-            const remaining = getAssetImages(asset).filter(u => u !== urlToDelete);
             try {
                 await update(ref(db, 'assets/' + assetId), {
-                    images: remaining.length > 0 ? remaining : null,
-                    imageUrl: remaining[0] || ''
+                    imageUrl: '',
+                    images: null
                 });
-                if (currentModalSlideIndex >= remaining.length) {
-                    currentModalSlideIndex = Math.max(0, remaining.length - 1);
-                }
-                showModal(assetId, true);
+                showModal(assetId);
                 Swal.fire({ title: 'ลบภาพแล้ว', icon: 'success', timer: 1100, showConfirmButton: false });
             } catch (err) {
                 Swal.fire('ข้อผิดพลาด', err.message, 'error');
             }
         }
 
-        // แสดงรายละเอียดทรัพย์สิน + Gallery สไลด์โชว์ใน Modal
-        window.showModal = (id, keepSlideIndex = false) => {
+        // แสดงรายละเอียดทรัพย์สิน + ภาพถ่ายเดี่ยวใน Modal
+        window.showModal = (id) => {
             const a = allAssets.find(x => x.id === id);
             if (!a) return;
 
-            if (!keepSlideIndex || currentModalAssetId !== id) {
-                currentModalSlideIndex = 0;
-            }
             currentModalAssetId = id;
 
-            const imgs = getAssetImages(a);
-            if (currentModalSlideIndex >= imgs.length) {
-                currentModalSlideIndex = Math.max(0, imgs.length - 1);
-            }
-
+            const imgUrl = getPrimaryAssetImage(a);
             const pageBaseUrl = window.location.origin + window.location.pathname;
             const scanUrl = `${pageBaseUrl}?id=${encodeURIComponent(a.id)}`;
             const qrPreviewUrl = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(scanUrl)}`;
             const canEditPhotos = isAdmin && !window.isGuestMode;
 
-            let gallerySectionHtml = '';
-            if (imgs.length > 0) {
-                const activeUrl = imgs[currentModalSlideIndex];
-                gallerySectionHtml = `
+            let photoSectionHtml = '';
+            if (imgUrl) {
+                photoSectionHtml = `
                     <div class="mb-6 bg-slate-50 border border-slate-200 rounded-xl p-3">
                         <div class="relative bg-slate-100 rounded-lg overflow-hidden flex items-center justify-center min-h-[220px] max-h-[340px]">
-                            <img id="modalMainImage" src="${escapeHtml(activeUrl)}" alt="${escapeHtml(a.name || '')}" class="max-h-[330px] w-full object-contain">
-                            ${imgs.length > 1 ? `
-                                <button type="button" id="modalPrevImg" class="absolute left-2 top-1/2 -translate-y-1/2 bg-black/55 hover:bg-black/75 text-white w-9 h-9 rounded-full flex items-center justify-center text-lg shadow transition">◀</button>
-                                <button type="button" id="modalNextImg" class="absolute right-2 top-1/2 -translate-y-1/2 bg-black/55 hover:bg-black/75 text-white w-9 h-9 rounded-full flex items-center justify-center text-lg shadow transition">▶</button>
-                                <span class="absolute bottom-2 left-1/2 -translate-x-1/2 bg-black/65 text-white text-xs px-3 py-1 rounded-full font-semibold">${currentModalSlideIndex + 1} / ${imgs.length}</span>
-                            ` : ''}
-                            <a href="${escapeHtml(activeUrl)}" target="_blank" rel="noopener noreferrer" class="absolute top-2 right-2 bg-white/90 hover:bg-white text-slate-800 text-xs font-bold px-2.5 py-1 rounded-md shadow border">🔍 ดูภาพเต็ม</a>
+                            <img id="modalMainImage" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(a.name || '')}" class="max-h-[330px] w-full object-contain">
+                            <a href="${escapeHtml(imgUrl)}" target="_blank" rel="noopener noreferrer" class="absolute top-2 right-2 bg-white/90 hover:bg-white text-slate-800 text-xs font-bold px-2.5 py-1 rounded-md shadow border">🔍 ดูภาพเต็ม</a>
                         </div>
-                        ${imgs.length > 1 ? `<div id="modalThumbs" class="flex gap-2 overflow-x-auto mt-3 pb-1"></div>` : ''}
                         ${canEditPhotos ? `
                             <div class="flex flex-wrap justify-between items-center gap-2 mt-3 pt-2.5 border-t border-slate-200">
                                 <div class="flex flex-wrap gap-2">
                                     <label class="cursor-pointer bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm transition inline-flex items-center gap-1">
-                                        ➕ เพิ่มรูปถ่าย
-                                        <input type="file" id="modalQuickUploadInput" accept="image/*" multiple class="hidden">
+                                        🔄 เปลี่ยนรูปถ่าย
+                                        <input type="file" id="modalQuickUploadInput" accept="image/*" class="hidden">
                                     </label>
                                     <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm transition inline-flex items-center gap-1">
-                                        📷 ถ่ายภาพ
+                                        📷 ถ่ายภาพใหม่
                                         <input type="file" id="modalQuickCameraInput" accept="image/*" capture="environment" class="hidden">
                                     </label>
                                 </div>
@@ -1237,7 +1339,7 @@
                     </div>
                 `;
             } else {
-                gallerySectionHtml = `
+                photoSectionHtml = `
                     <div class="mb-6 bg-gray-50 border border-dashed border-gray-300 rounded-xl p-5 text-center text-gray-400">
                         <div class="text-3xl mb-1">📷</div>
                         <p class="text-sm font-medium">ยังไม่มีภาพถ่ายของทรัพย์สินรายการนี้</p>
@@ -1245,7 +1347,7 @@
                             <div class="flex flex-wrap justify-center gap-2 mt-3">
                                 <label class="cursor-pointer bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-sm transition inline-flex items-center gap-1">
                                     ➕ เพิ่มรูปถ่าย
-                                    <input type="file" id="modalQuickUploadInput" accept="image/*" multiple class="hidden">
+                                    <input type="file" id="modalQuickUploadInput" accept="image/*" class="hidden">
                                 </label>
                                 <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-sm transition inline-flex items-center gap-1">
                                     📷 ถ่ายภาพ
@@ -1268,7 +1370,7 @@
                         <span class="text-[10px] text-gray-500 block mt-1">QR ประจำทรัพย์สิน</span>
                     </div>
                 </div>
-                ${gallerySectionHtml}
+                ${photoSectionHtml}
                 <div class="grid grid-cols-2 gap-y-6 gap-x-4">
                     <div><p class="text-sm text-gray-500 mb-1">หมวดหมู่ / ประเภท</p><p class="font-semibold text-lg">${escapeHtml(a.category || '-')}</p></div>
                     <div><p class="text-sm text-gray-500 mb-1">ชนิด</p><p class="font-semibold text-lg">${escapeHtml(a.type || '-')}</p></div>
@@ -1281,50 +1383,23 @@
                 </div>
             `;
 
-            // ผูก Event ปุ่มสไลด์โชว์, แถบภาพย่อ และจัดการภาพใน Modal
-            const prevBtn = document.getElementById('modalPrevImg');
-            if (prevBtn) {
-                prevBtn.onclick = () => {
-                    currentModalSlideIndex = (currentModalSlideIndex - 1 + imgs.length) % imgs.length;
-                    showModal(id, true);
-                };
-            }
-            const nextBtn = document.getElementById('modalNextImg');
-            if (nextBtn) {
-                nextBtn.onclick = () => {
-                    currentModalSlideIndex = (currentModalSlideIndex + 1) % imgs.length;
-                    showModal(id, true);
-                };
-            }
-            const thumbsWrap = document.getElementById('modalThumbs');
-            if (thumbsWrap) {
-                imgs.forEach((url, idx) => {
-                    const thumbBtn = document.createElement('button');
-                    thumbBtn.type = 'button';
-                    thumbBtn.className = `w-16 h-16 shrink-0 rounded-lg overflow-hidden border-2 transition ${idx === currentModalSlideIndex ? 'border-[#1e3a8a] ring-2 ring-blue-300' : 'border-transparent opacity-70 hover:opacity-100'}`;
-                    thumbBtn.innerHTML = `<img src="${escapeHtml(url)}" alt="thumb" class="w-full h-full object-cover">`;
-                    thumbBtn.onclick = () => {
-                        currentModalSlideIndex = idx;
-                        showModal(id, true);
-                    };
-                    thumbsWrap.appendChild(thumbBtn);
-                });
-            }
             const delImgBtn = document.getElementById('modalDeleteImgBtn');
-            if (delImgBtn && imgs[currentModalSlideIndex]) {
-                delImgBtn.onclick = () => deleteSingleImageFromAsset(id, imgs[currentModalSlideIndex]);
+            if (delImgBtn) {
+                delImgBtn.onclick = () => deleteImageFromAsset(id);
             }
             const quickUploadInput = document.getElementById('modalQuickUploadInput');
             if (quickUploadInput) {
                 quickUploadInput.onchange = (e) => {
-                    uploadPhotosDirectlyToAsset(id, e.target.files);
+                    const files = e.target.files;
+                    uploadPhotoDirectlyToAsset(id, files);
                     e.target.value = '';
                 };
             }
             const quickCameraInput = document.getElementById('modalQuickCameraInput');
             if (quickCameraInput) {
                 quickCameraInput.onchange = (e) => {
-                    uploadPhotosDirectlyToAsset(id, e.target.files);
+                    const files = e.target.files;
+                    uploadPhotoDirectlyToAsset(id, files);
                     e.target.value = '';
                 };
             }
@@ -1508,9 +1583,9 @@
             `;
 
             filteredAssets.forEach((a, index) => {
-                const imgs = getAssetImages(a);
-                const imgCell = imgs.length > 0
-                    ? `<img src="${escapeHtml(imgs[0])}" class="print-thumb" alt="ภาพทรัพย์สิน">`
+                const imgUrl = getPrimaryAssetImage(a);
+                const imgCell = imgUrl
+                    ? `<img src="${escapeHtml(imgUrl)}" class="print-thumb" alt="ภาพทรัพย์สิน">`
                     : `<span style="font-size: 8pt; color: #888;">-</span>`;
 
                 html += `
@@ -1553,7 +1628,7 @@
             }
         };
 
-        // สคริปต์การนำเข้า CSV (รักษาข้อมูลภาพถ่ายเดิมไว้)
+        // สคริปต์การนำเข้า CSV (รักษาข้อมูลภาพถ่ายเดิม imageUrl ไว้)
         document.getElementById('csvFileInput').addEventListener('change', function(e) {
             const file = e.target.files[0];
             if(!file) return;
@@ -1580,7 +1655,7 @@
                             if(aId) {
                                 const key = aId.replace(/[.#$\[\]]/g, '_'); 
                                 const existing = existingById.get(key);
-                                const existingImgs = existing ? getAssetImages(existing) : [];
+                                const existingImg = existing ? getPrimaryAssetImage(existing) : '';
                                 let rawPrice = String(row[8 + colOffset] || '0').replace(/,/g, '');
                                 const record = {
                                     assetId: aId,
@@ -1594,9 +1669,8 @@
                                     condition: row[27 + colOffset]?.trim() || '',
                                     department: row[28 + colOffset]?.trim() || ''
                                 };
-                                if (existingImgs.length > 0) {
-                                    record.images = existingImgs;
-                                    record.imageUrl = existingImgs[0];
+                                if (existingImg) {
+                                    record.imageUrl = existingImg;
                                 }
                                 updates['/assets/' + key] = record;
                                 count++;
@@ -1671,10 +1745,10 @@
 
             document.getElementById('f_details').value = a.details || '';
 
-            // โหลดภาพถ่ายที่มีอยู่เดิมเข้าสู่พรีวิวฟอร์มแก้ไข
-            clearFormPendingFiles();
-            formExistingImages = [...getAssetImages(a)];
-            renderFormImagePreviews();
+            // โหลดภาพถ่ายที่มีอยู่เดิมเข้าสู่พรีวิวฟอร์มแก้ไข (1 ภาพ)
+            clearFormPendingImage();
+            formExistingImageUrl = getPrimaryAssetImage(a);
+            renderFormImagePreview();
             
             document.getElementById('formTitle').innerText = '✏️ แก้ไขรายการทรัพย์สิน';
             document.getElementById('cancelBtn').classList.remove('hidden');
@@ -1684,9 +1758,9 @@
         document.getElementById('cancelBtn').addEventListener('click', () => {
             document.getElementById('assetForm').reset();
             document.getElementById('editId').value = '';
-            formExistingImages = [];
-            clearFormPendingFiles();
-            renderFormImagePreviews();
+            formExistingImageUrl = '';
+            clearFormPendingImage();
+            renderFormImagePreview();
             document.getElementById('formTitle').innerText = '➕ เพิ่มรายการทรัพย์สินใหม่ (Manual)';
             document.getElementById('cancelBtn').classList.add('hidden');
         });
@@ -1699,24 +1773,19 @@
             saveBtn.disabled = true;
 
             try {
-                let uploadedUrls = [];
-                if (formPendingFiles.length > 0) {
+                let finalImageUrl = formExistingImageUrl;
+                if (formPendingImage) {
                     Swal.fire({
                         title: 'กำลังอัปโหลดภาพถ่าย...',
-                        html: `<span id="uploadProgressText">กำลังส่งภาพที่ 1 / ${formPendingFiles.length}</span>`,
+                        text: `ขนาดไฟล์ที่อัปโหลด: ${formatBytes(formPendingImage.compressedSize)} (${formPendingImage.width}×${formPendingImage.height} px)`,
                         allowOutsideClick: false,
                         didOpen: () => Swal.showLoading()
                     });
-
-                    for (let i = 0; i < formPendingFiles.length; i++) {
-                        const progressEl = document.getElementById('uploadProgressText');
-                        if (progressEl) progressEl.innerText = `กำลังส่งภาพที่ ${i + 1} / ${formPendingFiles.length}`;
-                        const url = await uploadFileToCloudinary(formPendingFiles[i].file);
-                        uploadedUrls.push(url);
-                    }
+                    finalImageUrl = await uploadCompressedBlobToCloudinary(
+                        formPendingImage.blob,
+                        formPendingImage.fileName
+                    );
                 }
-
-                const finalImages = [...formExistingImages, ...uploadedUrls];
 
                 const assetData = {
                     assetId: aId,
@@ -1729,15 +1798,14 @@
                     condition: document.getElementById('f_condition').value.trim(),
                     department: document.getElementById('f_dept').value.trim(),
                     details: document.getElementById('f_details').value.trim(),
-                    imageUrl: finalImages[0] || ''
+                    imageUrl: finalImageUrl || ''
                 };
 
                 if (editId) {
-                    assetData.images = finalImages.length > 0 ? finalImages : null;
+                    assetData.images = null; // ล้างโครงสร้าง images Array เก่าออกเพื่อลดพื้นที่ฐานข้อมูล
                     await update(ref(db, 'assets/' + editId), assetData);
                     Swal.fire('สำเร็จ', 'อัปเดตข้อมูลและภาพถ่ายเรียบร้อยแล้ว', 'success');
                 } else {
-                    if (finalImages.length > 0) assetData.images = finalImages;
                     const key = aId.replace(/[.#$\[\]]/g, '_');
                     await set(ref(db, 'assets/' + key), assetData);
                     Swal.fire('สำเร็จ', 'เพิ่มข้อมูลและภาพถ่ายใหม่แล้ว', 'success');
