@@ -16,7 +16,6 @@
         window.isGuestMode = !isAuth && hasAssetId;
     </script>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏢</text></svg>">
@@ -153,36 +152,20 @@
 
             <!-- 🔴 โหมด ADMIN (ซ่อนเป็นค่าเริ่มต้น) -->
             <div id="adminPanel" class="hidden mb-10 space-y-6">
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <!-- กล่องนำเข้า CSV -->
-                    <div class="bg-white p-6 rounded-xl shadow-md border-t-4 border-orange-500 flex flex-col justify-between">
-                        <div>
-                            <h3 class="text-xl font-bold mb-2 text-orange-700">📥 นำเข้าข้อมูลทะเบียนทรัพย์สิน (e-LAAS / Excel)</h3>
-                            <p class="text-sm text-gray-600 mb-4 bg-orange-50 p-3 rounded-lg border border-orange-100">
-                                <b>คำแนะนำ:</b> เปิดไฟล์ Excel แล้วเลือก <b>Save As -> "CSV UTF-8 (Comma delimited)"</b> ก่อนนำเข้า<br>
-                                * ระบบข้ามหัวตาราง 13 บรรทัดแรกให้อัตโนมัติ และเก็บรูปภาพเดิมไว้ไม่หายเมื่อนำเข้าซ้ำ
-                            </p>
-                        </div>
-                        <div class="flex flex-col gap-2">
-                            <input type="file" id="csvFileInput" accept=".csv" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100 cursor-pointer">
+                <!-- กล่องจัดการหมวดหมู่ (เพิ่ม / แก้ไขชื่อหมวดหมู่เดิม) -->
+                <div class="bg-white p-6 rounded-xl shadow-md border-t-4 border-emerald-600">
+                    <div>
+                        <h3 class="text-xl font-bold mb-2 text-emerald-800">🏷️ จัดการหมวดหมู่ทรัพย์สิน (เพิ่ม / แก้ไขชื่อ)</h3>
+                        <p class="text-xs text-gray-500 mb-3">เพิ่มหมวดหมู่ใหม่ หรือแก้ไขชื่อหมวดหมู่เดิม (ระบบจะอัปเดตข้อมูลทรัพย์สินในหมวดหมู่นั้นให้อัตโนมัติ)</p>
+                        <div class="flex gap-2 mb-3">
+                            <input type="text" id="newCategoryInput" placeholder="พิมพ์ชื่อหมวดหมู่ใหม่..." class="flex-1 p-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 outline-none">
+                            <button type="button" onclick="addCategory()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-sm transition whitespace-nowrap">
+                                ➕ เพิ่มหมวดหมู่
+                            </button>
                         </div>
                     </div>
-
-                    <!-- กล่องจัดการหมวดหมู่ (เพิ่ม / แก้ไขชื่อหมวดหมู่เดิม) -->
-                    <div class="bg-white p-6 rounded-xl shadow-md border-t-4 border-emerald-600 flex flex-col justify-between">
-                        <div>
-                            <h3 class="text-xl font-bold mb-2 text-emerald-800">🏷️ จัดการหมวดหมู่ทรัพย์สิน (เพิ่ม / แก้ไขชื่อ)</h3>
-                            <p class="text-xs text-gray-500 mb-3">เพิ่มหมวดหมู่ใหม่ หรือแก้ไขชื่อหมวดหมู่เดิม (ระบบจะอัปเดตข้อมูลทรัพย์สินในหมวดหมู่นั้นให้อัตโนมัติ)</p>
-                            <div class="flex gap-2 mb-3">
-                                <input type="text" id="newCategoryInput" placeholder="พิมพ์ชื่อหมวดหมู่ใหม่..." class="flex-1 p-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-600 outline-none">
-                                <button type="button" onclick="addCategory()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-sm transition whitespace-nowrap">
-                                    ➕ เพิ่มหมวดหมู่
-                                </button>
-                            </div>
-                        </div>
-                        <div id="categoryManageList" class="max-h-40 overflow-y-auto border rounded-lg p-2 bg-gray-50 space-y-1.5 text-sm">
-                            <p class="text-gray-400 text-center py-4">⏳ กำลังโหลดหมวดหมู่...</p>
-                        </div>
+                    <div id="categoryManageList" class="max-h-40 overflow-y-auto border rounded-lg p-2 bg-gray-50 space-y-1.5 text-sm">
+                        <p class="text-gray-400 text-center py-4">⏳ กำลังโหลดหมวดหมู่...</p>
                     </div>
                 </div>
 
@@ -1627,65 +1610,6 @@
                 setTimeout(triggerPrint, 2000);
             }
         };
-
-        // สคริปต์การนำเข้า CSV (รักษาข้อมูลภาพถ่ายเดิม imageUrl ไว้)
-        document.getElementById('csvFileInput').addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if(!file) return;
-            Swal.fire({ title: 'กำลังประมวลผล...', html: 'ระบบกำลังอ่านและตัดหัวตารางอัจฉริยะ', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-            const reader = new FileReader();
-            reader.onload = function(event) {
-                const lines = event.target.result.split(/\r?\n/);
-                let startIdx = -1, colOffset = 0;
-                for(let i=0; i<lines.length; i++) {
-                    if(lines[i].match(/^"?\s*1\s*"?\s*,/)) { startIdx = i; colOffset = -1; break; } 
-                    if(lines[i].match(/^"?\s*,\s*"?\s*1\s*"?\s*,/)) { startIdx = i; colOffset = 0; break; } 
-                }
-                if (startIdx === -1) { Swal.fire('ผิดพลาด', 'ไม่พบรูปแบบข้อมูลที่ถูกต้อง (ไม่พบแถวที่ลำดับเป็น 1)', 'error'); return; }
-                const csvData = lines.slice(startIdx).join('\n');
-
-                const existingById = new Map(allAssets.map(a => [a.id, a]));
-
-                Papa.parse(csvData, {
-                    header: false, skipEmptyLines: true,
-                    complete: async function(results) {
-                        const updates = {}; let count = 0;
-                        results.data.forEach(row => {
-                            const aId = row[4 + colOffset]?.trim();
-                            if(aId) {
-                                const key = aId.replace(/[.#$\[\]]/g, '_'); 
-                                const existing = existingById.get(key);
-                                const existingImg = existing ? getPrimaryAssetImage(existing) : '';
-                                let rawPrice = String(row[8 + colOffset] || '0').replace(/,/g, '');
-                                const record = {
-                                    assetId: aId,
-                                    category: row[2 + colOffset]?.trim() || '',
-                                    type: row[3 + colOffset]?.trim() || '',
-                                    name: row[5 + colOffset]?.trim() || '',
-                                    details: row[6 + colOffset]?.trim() || '',
-                                    acquiredDate: row[7 + colOffset]?.trim() || '',
-                                    price: parseFloat(rawPrice) || 0,
-                                    status: row[14 + colOffset]?.trim() || '',
-                                    condition: row[27 + colOffset]?.trim() || '',
-                                    department: row[28 + colOffset]?.trim() || ''
-                                };
-                                if (existingImg) {
-                                    record.imageUrl = existingImg;
-                                }
-                                updates['/assets/' + key] = record;
-                                count++;
-                            }
-                        });
-                        try {
-                            await update(ref(db), updates);
-                            Swal.fire('นำเข้าสำเร็จ!', `อัปโหลดเข้าระบบทั้งหมด ${count} รายการ`, 'success');
-                            document.getElementById('csvFileInput').value = '';
-                        } catch(err) { Swal.fire('ข้อผิดพลาด Database', err.message, 'error'); }
-                    }
-                });
-            };
-            reader.readAsText(file, "UTF-8");
-        });
 
         window.deleteAsset = (id) => {
             Swal.fire({
