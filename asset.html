@@ -19,13 +19,14 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏢</text></svg>">
+    <!-- สลับขนาดกระดาษพิมพ์อัตโนมัติ (A4 แนวตั้ง / F14 แนวนอน 356x216 มม.) -->
+    <style id="printPageStyle">@page { size: A4 portrait; margin: 6mm; }</style>
     <style>
         body { font-family: 'Sarabun', sans-serif; background-color: #f8fafc; font-size: 1.125rem; }
         .card { background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); padding: 1.5rem; }
         
-        /* ตั้งค่าสำหรับระบบ Print A4 แนวตั้ง (รองรับทั้งรายงานตารางพร้อมรูปภาพ และ QR Code 16 ป้าย) */
+        /* ตั้งค่าสำหรับระบบ Print (รองรับ A4 แนวตั้งสำหรับรายงาน/QR และ F14 แนวนอนสำหรับแบบ พ.ด. ๒) */
         @media print {
-            @page { size: A4 portrait; margin: 6mm; }
             html, body { 
                 background-color: white !important; color: black !important; 
                 margin: 0 !important; padding: 0 !important;
@@ -126,12 +127,319 @@
                 overflow: hidden !important;
                 text-overflow: ellipsis !important;
             }
+
+            /* === แบบฟอร์มทะเบียนพัสดุครุภัณฑ์ ปศุสัตว์และสัตว์พาหนะ (พ.ด. ๒) กระดาษ F14 แนวนอน 356 x 216 มม. === */
+            .pd2-page {
+                width: 100% !important;
+                box-sizing: border-box !important;
+                font-family: 'Sarabun', sans-serif !important;
+                color: #000 !important;
+                background: #fff !important;
+                font-size: 9pt !important;
+                line-height: 1.15 !important;
+                page-break-inside: avoid !important;
+                page-break-after: avoid !important;
+                filter: none !important;
+            }
+            .pd2-page * {
+                box-sizing: border-box !important;
+            }
+            .pd2-top-code {
+                text-align: right;
+                font-size: 8.5pt;
+                font-weight: 600;
+                line-height: 1.2;
+                margin-bottom: 0.5mm;
+            }
+            .pd2-title-row {
+                display: grid;
+                grid-template-columns: 20mm 1fr 20mm;
+                align-items: center;
+                margin-bottom: 0.5mm;
+            }
+            .pd2-title-text {
+                text-align: center;
+                font-size: 13pt;
+                font-weight: 700;
+                letter-spacing: 0.2px;
+            }
+            .pd2-form-code {
+                text-align: right;
+                font-size: 9.5pt;
+                font-weight: 600;
+            }
+            .pd2-box-num-wrap {
+                display: flex;
+                justify-content: flex-end;
+                margin-bottom: 1.5mm;
+            }
+            .pd2-box-num {
+                width: 6.5mm;
+                height: 6.5mm;
+                border: 1px solid #000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 9.5pt;
+                font-weight: 700;
+            }
+            .pd2-meta-line {
+                display: flex;
+                align-items: flex-end;
+                width: 100%;
+                gap: 2mm;
+                font-size: 9pt;
+                margin-bottom: 0.8mm;
+            }
+            .pd2-meta-item {
+                display: flex;
+                align-items: flex-end;
+                white-space: nowrap;
+            }
+            .pd2-dotted {
+                border-bottom: 1px dotted #000;
+                padding: 0 2mm 0.4mm 2mm;
+                text-align: center;
+                min-height: 4.8mm;
+                line-height: 1.1;
+                font-weight: 500;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .pd2-sub-code-hint {
+                text-align: right;
+                font-size: 8.5pt;
+                padding-right: 4mm;
+                margin-bottom: 1mm;
+            }
+            .pd2-main-box {
+                display: grid;
+                grid-template-columns: 57% 43%;
+                width: 100%;
+                border: 1.5px solid #000;
+            }
+            .pd2-left-panel {
+                border-right: 3px double #000;
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+            }
+            .pd2-right-panel {
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+            }
+            .pd2-mid-grid {
+                display: grid;
+                grid-template-columns: 49.12% 50.88%;
+                width: 100%;
+            }
+            .pd2-cell {
+                height: 7.8mm;
+                border-bottom: 1px solid #000;
+                padding: 0 1.6mm;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 1.5mm;
+                font-size: 8.5pt;
+                overflow: hidden;
+            }
+            .pd2-cell-col1 {
+                border-right: 1px solid #000;
+            }
+            .pd2-cell-content {
+                display: flex;
+                align-items: center;
+                flex: 1;
+                min-width: 0;
+                gap: 1.2mm;
+                overflow: hidden;
+            }
+            .pd2-lbl {
+                white-space: nowrap;
+                flex-shrink: 0;
+            }
+            .pd2-val {
+                flex: 1;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-weight: 500;
+                font-size: 8.5pt;
+            }
+            .pd2-val-multi {
+                flex: 1;
+                min-width: 0;
+                font-size: 7.2pt;
+                line-height: 1.1;
+                font-weight: 500;
+                display: -webkit-box;
+                -webkit-line-clamp: 2;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+                word-break: break-word;
+            }
+            .pd2-idx {
+                white-space: nowrap;
+                flex-shrink: 0;
+                font-size: 8.5pt;
+                text-align: right;
+                min-width: 5.5mm;
+            }
+            .pd2-center-title {
+                flex: 1;
+                text-align: center;
+                font-weight: 500;
+            }
+            .pd2-dep-row {
+                display: flex;
+                align-items: center;
+                width: 100%;
+                gap: 1mm;
+            }
+            .pd2-dep-pct-space {
+                flex: 0.9;
+            }
+            .pd2-dep-baht-space {
+                flex: 1.1;
+            }
+            .pd2-right-top-title {
+                height: 7.8mm;
+                border-bottom: 1px solid #000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 9pt;
+                font-weight: 500;
+            }
+            .pd2-cust-grid {
+                display: grid;
+                grid-template-columns: 13% 30% 28% 29%;
+                width: 100%;
+            }
+            .pd2-cust-head {
+                height: 7.8mm;
+                border-bottom: 1px solid #000;
+                border-right: 1px solid #000;
+                padding: 0 1mm;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 1mm;
+                font-size: 7.8pt;
+                white-space: nowrap;
+                overflow: hidden;
+            }
+            .pd2-cust-head:last-child,
+            .pd2-cust-cell:last-child {
+                border-right: none;
+            }
+            .pd2-cust-cell {
+                height: 7.8mm;
+                border-bottom: 1px solid #000;
+                border-right: 1px solid #000;
+                padding: 0 1.2mm;
+                display: flex;
+                align-items: center;
+                font-size: 7.8pt;
+                line-height: 1.05;
+                overflow: hidden;
+                word-break: break-word;
+            }
+            .pd2-benefit-title {
+                position: relative;
+                height: 6.8mm;
+                border-bottom: 1px solid #000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 8.8pt;
+                font-weight: 500;
+            }
+            .pd2-benefit-title-idx {
+                position: absolute;
+                right: 3mm;
+                font-size: 8.5pt;
+            }
+            .pd2-benefit-grid {
+                display: grid;
+                grid-template-columns: 9% 16.5% 24.5% 9% 16.5% 24.5%;
+                width: 100%;
+            }
+            .pd2-benefit-head {
+                height: 13.5mm;
+                border-bottom: 1px solid #000;
+                border-right: 1px solid #000;
+                padding: 0.8mm 1mm;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                font-size: 7.8pt;
+                line-height: 1.25;
+                position: relative;
+            }
+            .pd2-benefit-head:last-child,
+            .pd2-benefit-cell:last-child {
+                border-right: none;
+            }
+            .pd2-benefit-head-idx {
+                position: absolute;
+                right: 1.2mm;
+                bottom: 0.8mm;
+                font-size: 7.8pt;
+            }
+            .pd2-benefit-cell {
+                height: 8.2mm;
+                border-bottom: 1px solid #000;
+                border-right: 1px solid #000;
+                padding: 0 1mm;
+            }
+            .pd2-benefit-row-last .pd2-benefit-cell {
+                border-bottom: none;
+            }
+            .pd2-photo-panel {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
+            }
+            .pd2-photo-header {
+                height: 7.8mm;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0 2.5mm;
+                font-size: 8.5pt;
+                font-weight: 500;
+                flex-shrink: 0;
+            }
+            .pd2-photo-body {
+                flex: 1;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 2.5mm 4mm 4mm 4mm;
+                min-height: 74mm;
+                max-height: 83mm;
+                overflow: hidden;
+            }
+            .pd2-photo-body img {
+                max-width: 100%;
+                max-height: 100%;
+                object-fit: contain;
+                display: block;
+            }
         }
     </style>
 </head>
 <body class="text-slate-800">
 
-    <!-- พื้นที่สำหรับพิมพ์รายงาน / QR Code -->
+    <!-- พื้นที่สำหรับพิมพ์รายงาน / QR Code / แบบฟอร์ม พ.ด. ๒ (F14) -->
     <div id="printArea" class="hidden"></div>
 
     <div id="main-ui">
@@ -287,19 +595,20 @@
                 </div>
                 
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse min-w-[1000px]">
+                    <table class="w-full text-left border-collapse min-w-[1050px]">
                         <thead>
                             <tr class="bg-[#1e3a8a] text-white">
-                                <th class="p-4 w-48">รหัสสินทรัพย์</th>
+                                <th class="p-4 w-44">รหัสสินทรัพย์</th>
                                 <th class="p-4">ภาพถ่าย / ชื่อ / รายละเอียด</th>
                                 <th class="p-4 w-44">หมวดหมู่ / ประเภท</th>
                                 <th class="p-4 text-right w-32">ราคา (บาท)</th>
                                 <th class="p-4 text-center w-28">สถานะ</th>
-                                <th class="p-4 admin-col hidden w-32 text-center">จัดการ</th>
+                                <th class="p-4 text-center w-32">พิมพ์ฟอร์ม</th>
+                                <th class="p-4 admin-col hidden w-28 text-center">จัดการ</th>
                             </tr>
                         </thead>
                         <tbody id="dataTableBody">
-                            <tr><td colspan="6" class="p-8 text-center text-gray-500">⏳ กำลังโหลดข้อมูล...</td></tr>
+                            <tr><td colspan="7" class="p-8 text-center text-gray-500">⏳ กำลังโหลดข้อมูล...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -402,6 +711,17 @@
 
         const urlParams = new URLSearchParams(window.location.search);
         const targetIdFromUrl = urlParams.get('id');
+
+        // สลับขนาดหน้ากระดาษพิมพ์ระหว่าง A4 แนวตั้ง และ F14 แนวนอน (356 x 216 มม.)
+        function setPrintPageMode(mode) {
+            const styleEl = document.getElementById('printPageStyle');
+            if (!styleEl) return;
+            if (mode === 'f14-landscape') {
+                styleEl.textContent = '@page { size: 356mm 216mm; margin: 6mm; }';
+            } else {
+                styleEl.textContent = '@page { size: A4 portrait; margin: 6mm; }';
+            }
+        }
 
         function escapeHtml(value) {
             return String(value ?? '')
@@ -1143,7 +1463,7 @@
             const paginated = filteredAssets.slice(start, end);
             
             if(paginated.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-gray-500">ไม่พบข้อมูลที่ค้นหา</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-gray-500">ไม่พบข้อมูลที่ค้นหา</td></tr>`;
                 document.getElementById('pageInfo').innerText = `แสดงรายการที่ 0 ถึง 0`;
                 document.getElementById('prevBtn').disabled = true;
                 document.getElementById('nextBtn').disabled = true;
@@ -1183,6 +1503,21 @@
                         <span class="px-2 py-1 bg-gray-100 rounded-lg text-sm border font-medium whitespace-nowrap">${escapeHtml(a.status || '-')}</span>
                     </td>
                 `;
+
+                // คอลัมน์ปุ่มพิมพ์แบบฟอร์ม พ.ด. ๒ (กระดาษ F14) แสดงทุกรายการ
+                const printTd = document.createElement('td');
+                printTd.className = 'p-4 text-center';
+                const printFormBtn = document.createElement('button');
+                printFormBtn.type = 'button';
+                printFormBtn.className = 'bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg shadow-sm text-xs font-bold whitespace-nowrap transition';
+                printFormBtn.title = 'พิมพ์ทะเบียนพัสดุครุภัณฑ์ (พ.ด. ๒) ขนาด F14';
+                printFormBtn.textContent = '🖨️ พ.ด. ๒';
+                printFormBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    printAssetFormF14(a.id);
+                };
+                printTd.appendChild(printFormBtn);
+                tr.appendChild(printTd);
 
                 const adminTd = document.createElement('td');
                 adminTd.className = `p-4 text-center admin-col ${isAdmin ? '' : 'hidden'}`;
@@ -1347,6 +1682,9 @@
                     <div>
                         <h4 class="text-2xl font-bold text-[#1e3a8a]">${escapeHtml(a.name || '-')}</h4>
                         <p class="text-blue-700 font-mono mt-1 font-semibold">รหัสสินทรัพย์: ${escapeHtml(a.assetId || '-')}</p>
+                        <button type="button" id="modalPrintPd2Btn" class="mt-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold px-4 py-1.5 rounded-lg shadow-sm transition inline-flex items-center gap-1.5">
+                            🖨️ พิมพ์แบบ พ.ด. ๒ (F14)
+                        </button>
                     </div>
                     <div class="bg-white p-2 rounded-lg border border-blue-200 shadow-sm text-center shrink-0">
                         <img src="${qrPreviewUrl}" alt="QR Code" class="w-24 h-24 mx-auto">
@@ -1366,6 +1704,10 @@
                 </div>
             `;
 
+            const modalPrintPd2Btn = document.getElementById('modalPrintPd2Btn');
+            if (modalPrintPd2Btn) {
+                modalPrintPd2Btn.onclick = () => printAssetFormF14(id);
+            }
             const delImgBtn = document.getElementById('modalDeleteImgBtn');
             if (delImgBtn) {
                 delImgBtn.onclick = () => deleteImageFromAsset(id);
@@ -1390,7 +1732,405 @@
             document.getElementById('assetModal').classList.remove('hidden');
         };
 
-        // 📱 ระบบเลือกพิมพ์ QR Code (16 ป้าย / หน้า A4)
+        // 🖨️ พิมพ์แบบฟอร์มทะเบียนพัสดุครุภัณฑ์ ปศุสัตว์และสัตว์พาหนะ (พ.ด. ๒) กระดาษ F14 แนวนอน (356 x 216 มม.)
+        window.printAssetFormF14 = (id) => {
+            const a = allAssets.find(x => x.id === id);
+            if (!a) {
+                Swal.fire('ไม่พบข้อมูล', 'ไม่พบรายการทรัพย์สินที่ต้องการพิมพ์', 'warning');
+                return;
+            }
+
+            const imgUrl = getPrimaryAssetImage(a);
+            const numericPrice = parseFloat(a.price);
+            const priceText = (!isNaN(numericPrice) && numericPrice > 0)
+                ? numericPrice.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                : '';
+
+            const extraParts = [];
+            if (a.details && String(a.details).trim()) extraParts.push(String(a.details).trim());
+            if (a.status && String(a.status).trim()) extraParts.push(`สถานะ: ${String(a.status).trim()}`);
+            if (a.condition && String(a.condition).trim()) extraParts.push(`สภาพ: ${String(a.condition).trim()}`);
+            const extrasText = extraParts.join(' | ');
+
+            const deptFirstRow = (a.department || '').trim();
+
+            const custRowsHtml = Array.from({ length: 8 }, (_, idx) => `
+                <div class="pd2-cust-grid">
+                    <div class="pd2-cust-cell"></div>
+                    <div class="pd2-cust-cell">${idx === 0 ? escapeHtml(deptFirstRow) : ''}</div>
+                    <div class="pd2-cust-cell"></div>
+                    <div class="pd2-cust-cell"></div>
+                </div>
+            `).join('');
+
+            const benefitRowsHtml = Array.from({ length: 4 }, (_, idx) => `
+                <div class="pd2-benefit-grid ${idx === 3 ? 'pd2-benefit-row-last' : ''}">
+                    <div class="pd2-benefit-cell"></div>
+                    <div class="pd2-benefit-cell"></div>
+                    <div class="pd2-benefit-cell"></div>
+                    <div class="pd2-benefit-cell"></div>
+                    <div class="pd2-benefit-cell"></div>
+                    <div class="pd2-benefit-cell"></div>
+                </div>
+            `).join('');
+
+            const printArea = document.getElementById('printArea');
+            printArea.innerHTML = `
+                <div class="pd2-page">
+                    <div class="pd2-top-code">50-10-05</div>
+                    <div class="pd2-title-row">
+                        <div></div>
+                        <div class="pd2-title-text">ทะเบียนพัสดุครุภัณฑ์ ปศุสัตว์และสัตว์พาหนะ</div>
+                        <div class="pd2-form-code">พ.ด. ๒</div>
+                    </div>
+                    <div class="pd2-box-num-wrap">
+                        <div class="pd2-box-num">๑</div>
+                    </div>
+
+                    <div class="pd2-meta-line">
+                        <div class="pd2-meta-item" style="width: 28%;">
+                            <span>ประเภท<sup>๑</sup></span>
+                            <span class="pd2-dotted" style="flex: 1;">${escapeHtml(a.category || '')}</span>
+                        </div>
+                        <div class="pd2-meta-item" style="flex: 1;">
+                            <span>สำนักงาน</span>
+                            <span class="pd2-dotted" style="flex: 1.3;">เทศบาลนครขอนแก่น</span>
+                        </div>
+                        <div class="pd2-meta-item" style="width: 14%;">
+                            <span>อำเภอ</span>
+                            <span class="pd2-dotted" style="flex: 1;">เมือง</span>
+                        </div>
+                        <div class="pd2-meta-item" style="width: 14%;">
+                            <span>จังหวัด</span>
+                            <span class="pd2-dotted" style="flex: 1;">ขอนแก่น</span>
+                        </div>
+                        <div class="pd2-meta-item" style="width: 21%;">
+                            <span>เลขรหัสพัสดุ<sup>๒</sup></span>
+                            <span class="pd2-dotted" style="flex: 1;">${escapeHtml(a.assetId || '')}</span>
+                        </div>
+                    </div>
+                    <div class="pd2-sub-code-hint">(๙ เลขหมาย)</div>
+
+                    <div class="pd2-main-box">
+                        <!-- ฝั่งซ้าย (คอลัมน์ 1 + คอลัมน์ 2 + การหาผลประโยชน์ในพัสดุ) -->
+                        <div class="pd2-left-panel">
+                            <div class="pd2-mid-grid">
+                                <!-- แถว 1 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">ชื่อพัสดุ :</span>
+                                        <span class="pd2-val" title="${escapeHtml(a.name || '')}">${escapeHtml(a.name || '')}</span>
+                                    </div>
+                                    <span class="pd2-idx">3</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">ซื้อ/จ้าง/ได้มา จาก :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">14</span>
+                                </div>
+
+                                <!-- แถว 2 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">ใบส่งของที่ :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">4</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">ซื้อ/จ้าง/ได้มา เมื่อวันที่ :</span>
+                                        <span class="pd2-val">${escapeHtml(a.acquiredDate || '')}</span>
+                                    </div>
+                                    <span class="pd2-idx">15</span>
+                                </div>
+
+                                <!-- แถว 3 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">ชื่อ/ยี่ห้อผู้ทำหรือผลิต :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">5</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">ราคา :</span>
+                                        <span class="pd2-val" style="flex: 0.9;">${escapeHtml(priceText)}</span>
+                                        <span class="pd2-lbl">ใช้งบประมาณของ :</span>
+                                        <span class="pd2-val" style="flex: 0.8;"></span>
+                                    </div>
+                                    <span class="pd2-idx">16</span>
+                                </div>
+
+                                <!-- แถว 4 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">แบบ/ชนิด/ลักษณะ :</span>
+                                        <span class="pd2-val">${escapeHtml(a.type || '')}</span>
+                                    </div>
+                                    <span class="pd2-idx">6</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-center-title">ค่าเสื่อมราคา</div>
+                                    <span class="pd2-idx">17</span>
+                                </div>
+
+                                <!-- แถว 5 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">หมายเลขลำดับ :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">7</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-dep-row">
+                                        <span class="pd2-lbl">ปีที่ ๑ :</span>
+                                        <span class="pd2-dep-pct-space"></span>
+                                        <span class="pd2-lbl">% คงเหลือราคา</span>
+                                        <span class="pd2-dep-baht-space"></span>
+                                        <span class="pd2-lbl" style="padding-right: 1mm;">บาท</span>
+                                    </div>
+                                </div>
+
+                                <!-- แถว 6 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">หมายเลขเครื่อง (ถ้ามี) :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">8</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-dep-row">
+                                        <span class="pd2-lbl">ปีที่ ๒ :</span>
+                                        <span class="pd2-dep-pct-space"></span>
+                                        <span class="pd2-lbl">% คงเหลือราคา</span>
+                                        <span class="pd2-dep-baht-space"></span>
+                                        <span class="pd2-lbl" style="padding-right: 1mm;">บาท</span>
+                                    </div>
+                                </div>
+
+                                <!-- แถว 7 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">หมายเลขกรอบ (ถ้ามี) :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">9</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-dep-row">
+                                        <span class="pd2-lbl">ปีที่ ๓ :</span>
+                                        <span class="pd2-dep-pct-space"></span>
+                                        <span class="pd2-lbl">% คงเหลือราคา</span>
+                                        <span class="pd2-dep-baht-space"></span>
+                                        <span class="pd2-lbl" style="padding-right: 1mm;">บาท</span>
+                                    </div>
+                                </div>
+
+                                <!-- แถว 8 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">หมายเลขจดทะเบียน (ถ้ามี) :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">10</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-dep-row">
+                                        <span class="pd2-lbl">ปีที่ ๔ :</span>
+                                        <span class="pd2-dep-pct-space"></span>
+                                        <span class="pd2-lbl">% คงเหลือราคา</span>
+                                        <span class="pd2-dep-baht-space"></span>
+                                        <span class="pd2-lbl" style="padding-right: 1mm;">บาท</span>
+                                    </div>
+                                </div>
+
+                                <!-- แถว 9 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">สีของพัสดุ :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">11</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-dep-row">
+                                        <span class="pd2-lbl">ปีที่ ๕ :</span>
+                                        <span class="pd2-dep-pct-space"></span>
+                                        <span class="pd2-lbl">% คงเหลือราคา</span>
+                                        <span class="pd2-dep-baht-space"></span>
+                                        <span class="pd2-lbl" style="padding-right: 1mm;">บาท</span>
+                                    </div>
+                                </div>
+
+                                <!-- แถว 10 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">อื่นๆ (ถ้ามีระบุ) :</span>
+                                        <span class="pd2-val-multi">${escapeHtml(extrasText)}</span>
+                                    </div>
+                                    <span class="pd2-idx">12</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-center-title">การจำหน่าย</div>
+                                    <span class="pd2-idx">18</span>
+                                </div>
+
+                                <!-- แถว 11 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-center-title">เงื่อนไข - การประกัน</div>
+                                    <span class="pd2-idx">13</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">วันที่จำหน่าย :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">(๑)</span>
+                                </div>
+
+                                <!-- แถว 12 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">พัสดุรับประกันถึงวันที่ :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">(๑)</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">วิธีจำหน่าย :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">(๒)</span>
+                                </div>
+
+                                <!-- แถว 13 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">พัสดุประกันไว้ที่บริษัท :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">(๒)</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">เลขที่หนังสืออนุมัติ :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">(๓)</span>
+                                </div>
+
+                                <!-- แถว 14 -->
+                                <div class="pd2-cell pd2-cell-col1">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">วันที่ประกันพัสดุ :</span>
+                                        <span class="pd2-val"></span>
+                                    </div>
+                                    <span class="pd2-idx">(๓)</span>
+                                </div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">ราคาจำหน่าย :</span>
+                                        <span class="pd2-val"></span>
+                                        <span class="pd2-lbl">บาท</span>
+                                    </div>
+                                    <span class="pd2-idx">(๔)</span>
+                                </div>
+
+                                <!-- แถว 15 -->
+                                <div class="pd2-cell pd2-cell-col1"></div>
+                                <div class="pd2-cell">
+                                    <div class="pd2-cell-content">
+                                        <span class="pd2-lbl">กำไร/ขาดทุน :</span>
+                                        <span class="pd2-val"></span>
+                                        <span class="pd2-lbl">บาท</span>
+                                    </div>
+                                    <span class="pd2-idx">(๕)</span>
+                                </div>
+                            </div>
+
+                            <!-- ส่วนล่างซ้าย: การหาผลประโยชน์ในพัสดุ (๑๙) -->
+                            <div class="pd2-benefit-title">
+                                <span>การหาผลประโยชน์ในพัสดุ</span>
+                                <span class="pd2-benefit-title-idx">(๑๙)</span>
+                            </div>
+                            <div class="pd2-benefit-grid">
+                                <div class="pd2-benefit-head">
+                                    <span>พ.ศ.</span>
+                                    <span class="pd2-benefit-head-idx">(๑)</span>
+                                </div>
+                                <div class="pd2-benefit-head">
+                                    <span>รายการ</span>
+                                    <span class="pd2-benefit-head-idx">(๒)</span>
+                                </div>
+                                <div class="pd2-benefit-head">
+                                    <div>ผลประโยชน์ (บาท) ที่ได้</div>
+                                    <div>รับเป็นรายเดือนหรือ</div>
+                                    <div>รายปี &nbsp;(๓)</div>
+                                </div>
+                                <div class="pd2-benefit-head">
+                                    <span>พ.ศ.</span>
+                                </div>
+                                <div class="pd2-benefit-head">
+                                    <span>รายการ</span>
+                                </div>
+                                <div class="pd2-benefit-head">
+                                    <div>ผลประโยชน์ (บาท) ที่ได้</div>
+                                    <div>รับเป็นรายเดือนหรือ</div>
+                                    <div>รายปี</div>
+                                </div>
+                            </div>
+                            ${benefitRowsHtml}
+                        </div>
+
+                        <!-- ฝั่งขวา: ชื่อผู้ใช้ - ดูแล - รับผิดชอบพัสดุ และ กรอบรูปถ่าย (๒๑) -->
+                        <div class="pd2-right-panel">
+                            <div class="pd2-right-top-title">ชื่อผู้ใช้ - ดูแล - รับผิดชอบพัสดุ</div>
+                            <div class="pd2-cust-grid">
+                                <div class="pd2-cust-head">พ.ศ. <span>(๑)</span></div>
+                                <div class="pd2-cust-head">ชื่อส่วนราชการ <span>(๒)</span></div>
+                                <div class="pd2-cust-head">ชื่อผู้ใช้พัสดุ <span>(๓)</span></div>
+                                <div class="pd2-cust-head">ชื่อหัวหน้าส่วนราชการ <span>(๔)</span></div>
+                            </div>
+                            ${custRowsHtml}
+
+                            <div class="pd2-photo-panel">
+                                <div class="pd2-photo-header">
+                                    <span>รูปถ่ายพัสดุครุภัณฑ์ ปศุสัตว์ และสัตว์พาหนะ</span>
+                                    <span>(๒๑)</span>
+                                </div>
+                                <div class="pd2-photo-body">
+                                    ${imgUrl ? `<img src="${escapeHtml(imgUrl)}" alt="รูปถ่ายพัสดุ">` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            setPrintPageMode('f14-landscape');
+
+            const formImgs = printArea.querySelectorAll('img');
+            let loadedCount = 0; let isPrinted = false;
+            const triggerPrint = () => { if (!isPrinted) { isPrinted = true; window.print(); } };
+
+            if (formImgs.length === 0) triggerPrint();
+            else {
+                formImgs.forEach(img => {
+                    if (img.complete) { loadedCount++; if (loadedCount >= formImgs.length) triggerPrint(); }
+                    else { img.onload = img.onerror = () => { loadedCount++; if (loadedCount >= formImgs.length) triggerPrint(); }; }
+                });
+                setTimeout(triggerPrint, 2500);
+            }
+        };
+
+        // 📱 ระบบเลือกพิมพ์ QR Code (16 ป้าย / หน้า A4 แนวตั้ง)
         window.openQrModal = () => {
             if (filteredAssets.length === 0) {
                 Swal.fire('ไม่มีข้อมูล', 'โปรดเลือกหรือค้นหาข้อมูลเพื่อพิมพ์ QR Code', 'warning');
@@ -1503,6 +2243,7 @@
             
             printArea.innerHTML = `<div class="qr-page">${cardsHtml}</div>`;
             closeQrModal();
+            setPrintPageMode('a4-portrait');
 
             const qrImgs = printArea.querySelectorAll('img');
             let loadedCount = 0; let isPrinted = false;
@@ -1518,7 +2259,7 @@
             }
         };
 
-        // 🖨️ ระบบพิมพ์รายงานตารางพร้อมภาพประกอบอย่างย่อ
+        // 🖨️ ระบบพิมพ์รายงานตารางพร้อมภาพประกอบอย่างย่อ (A4 แนวตั้ง)
         window.printReport = () => {
             if (filteredAssets.length === 0) {
                 Swal.fire('ไม่มีข้อมูล', 'โปรดเลือกข้อมูลเพื่อพิมพ์รายงาน', 'warning');
@@ -1596,6 +2337,7 @@
             `;
 
             printArea.innerHTML = html;
+            setPrintPageMode('a4-portrait');
 
             const printImgs = printArea.querySelectorAll('img');
             let loadedCount = 0; let isPrinted = false;
